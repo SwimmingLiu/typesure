@@ -44,7 +44,7 @@ for (const site of Object.keys(SITE_PATHS)) {
       await page.locator("[data-testid='composer']").click();
       await page.keyboard.type(`${site} ship me`);
       await page.locator("[data-testid='send-button']").click();
-      await page.waitForTimeout(250);
+      await page.locator("[data-testid='user-message']").waitFor();
       await page.reload();
       await expect(page.locator("[data-typesure-restore-bar]")).toHaveCount(0);
 

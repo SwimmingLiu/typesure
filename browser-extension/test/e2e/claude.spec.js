@@ -70,6 +70,7 @@ test.describe("Claude fixture flow", () => {
 
       await expect(page.locator("[data-typesure-restore-bar]")).toBeVisible();
       await page.locator("[data-typesure-action='restore']").click();
+      await expect(page.locator("[data-typesure-restore-bar]")).toHaveCount(0);
 
       await expect(page.locator("[data-testid='composer']")).toContainText(
         "point one point two point three"

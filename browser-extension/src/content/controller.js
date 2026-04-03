@@ -12,6 +12,7 @@ import {
 } from "../core/draft-engine.js";
 import { createDraftDatabase, DEFAULT_DB_NAME } from "../storage/indexed-db.js";
 import { createRestoreBar } from "./restore-bar.js";
+import { createSubmittedTombstoneStore } from "./submitted-tombstones.js";
 
 function delay(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -60,6 +61,10 @@ export function createBrowserController({
   now = () => Date.now()
 }) {
   const db = createDraftDatabase(dbName);
+  const submittedTombstones = createSubmittedTombstoneStore({
+    storage: document.defaultView?.localStorage ?? null,
+    now
+  });
   const adapter =
     adapterRegistry.find((candidate) => candidate.site === siteOverride) ??
     getAdapterForHost(adapterRegistry, location.hostname);
@@ -126,6 +131,82 @@ export function createBrowserController({
     });
     lease = result.lease;
     return lease;
+  }
+
+  async function adoptSubmittedTombstone() {
+    if (!session || session.status === "submitted") {
+      return false;
+    }
+
+    const tombstone = submittedTombstones.read(session.sessionKey);
+    if (!tombstone) {
+      return false;
+    }
+
+    const recoverableText = getRecoverableText(session);
+    if (!recoverableText) {
+      return false;
+    }
+
+    const exactMatch = recoverableText === tombstone.text;
+    const stalePrefixMatch =
+      (session.updatedAt ?? 0) <= tombstone.createdAt &&
+      tombstone.text.startsWith(recoverableText);
+
+    if (!exactMatch && !stalePrefixMatch) {
+      return false;
+    }
+
+    if (exactMatch && session.currentText && (session.updatedAt ?? 0) > tombstone.createdAt) {
+      return false;
+    }
+
+    session = markDraftSubmitted(session, tombstone.createdAt);
+    await saveHead();
+    return true;
+  }
+
+  function captureSubmittedTombstone(text, createdAt = now()) {
+    if (!session) {
+      return false;
+    }
+
+    session = captureDraftInput(session, {
+      text,
+      timestamp: createdAt,
+      reason: "submit_confirmed",
+      durable: false
+    });
+
+    const captured = submittedTombstones.write({
+      sessionKey: session.sessionKey,
+      text,
+      createdAt
+    });
+
+    session = markDraftSubmitted(session, createdAt);
+    hideRestoreBar();
+
+    return captured;
+  }
+
+  function capturePendingSubmitForUnload() {
+    if (!pendingSubmitText || !session) {
+      return false;
+    }
+
+    if (
+      !adapter.confirmSubmitted({
+        document,
+        text: pendingSubmitText
+      })
+    ) {
+      return false;
+    }
+
+    const text = pendingSubmitText;
+    pendingSubmitText = null;
+    return captureSubmittedTombstone(text);
   }
 
   function clearCheckpointTimer() {
@@ -325,6 +406,7 @@ export function createBrowserController({
       location
     });
     await applyIdentity(identity);
+    await adoptSubmittedTombstone();
     await acquireLease();
 
     if (showOffer) {
@@ -344,14 +426,15 @@ export function createBrowserController({
           text: pendingSubmitText
         })
       ) {
-        session = markDraftSubmitted(session, now());
+        const text = pendingSubmitText;
+        const submittedAt = now();
+        captureSubmittedTombstone(text, submittedAt);
         await saveHead();
         await addTimeline({
           kind: "state_transition",
           reason: "submitted",
-          createdAt: now()
+          createdAt: submittedAt
         });
-        hideRestoreBar();
         pendingSubmitText = null;
         return;
       }
@@ -364,6 +447,10 @@ export function createBrowserController({
   async function handleInput({ text, destructive = false, reason }) {
     if (!session || !siteSetting.enabled) {
       return;
+    }
+
+    if (text) {
+      submittedTombstones.clear(session.sessionKey);
     }
 
     const timestamp = now();
@@ -464,6 +551,7 @@ export function createBrowserController({
 
   async function onVisibilityChange() {
     if (document.visibilityState === "hidden") {
+      capturePendingSubmitForUnload();
       await flushCheckpoint("visibilitychange");
     }
   }
@@ -528,14 +616,16 @@ export function createBrowserController({
       void onCompositionEnd();
     });
     composer.addEventListener("keydown", onSubmitSignal);
-    document.addEventListener("click", onSubmitSignal);
+    document.addEventListener("click", onSubmitSignal, true);
     document.addEventListener("visibilitychange", () => {
       void onVisibilityChange();
     });
     window.addEventListener("pagehide", () => {
+      capturePendingSubmitForUnload();
       void flushCheckpoint("pagehide");
     });
     window.addEventListener("beforeunload", () => {
+      capturePendingSubmitForUnload();
       void flushCheckpoint("beforeunload");
     });
     document.addEventListener("focusin", () => {

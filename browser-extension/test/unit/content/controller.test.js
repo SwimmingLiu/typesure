@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 
 import { defaultAdapterRegistry } from "../../../src/adapters/index.js";
 import { createBrowserController } from "../../../src/content/controller.js";
+import { createSubmittedTombstoneStore } from "../../../src/content/submitted-tombstones.js";
 
 function createFixtureDocument({
   site = "claude",
@@ -128,5 +129,127 @@ describe("browser controller", () => {
     expect(
       state.timeline.some((entry) => entry.kind === "unsupported_context")
     ).toBe(true);
+  });
+
+  it("suppresses restore on startup when a recent submitted tombstone matches", async () => {
+    const document = createFixtureDocument();
+    const firstController = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await firstController.start();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "already sent";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "already sent"
+      })
+    );
+    await waitForSettledWork();
+
+    const stateBeforeReload = await firstController.exportState();
+    const draft = stateBeforeReload.draftHeads[0];
+
+    createSubmittedTombstoneStore({
+      storage: document.defaultView.localStorage,
+      now: () => draft.updatedAt
+    }).write({
+      sessionKey: draft.sessionKey,
+      text: "already sent",
+      createdAt: draft.updatedAt
+    });
+
+    await firstController.destroy();
+    composer.textContent = "";
+
+    const secondController = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 2,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await secondController.start();
+    const stateAfterReload = await secondController.exportState();
+
+    expect(stateAfterReload.draftHeads[0].status).toBe("submitted");
+    expect(
+      document.querySelector("[data-typesure-restore-bar]")
+    ).not.toBeTruthy();
+  });
+
+  it("suppresses restore when a stale pre-submit snapshot is a prefix of the submitted tombstone", async () => {
+    const document = createFixtureDocument();
+    const firstController = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await firstController.start();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "already";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "already"
+      })
+    );
+    await waitForSettledWork();
+
+    const stateBeforeReload = await firstController.exportState();
+    const draft = stateBeforeReload.draftHeads[0];
+
+    createSubmittedTombstoneStore({
+      storage: document.defaultView.localStorage,
+      now: () => draft.updatedAt + 10
+    }).write({
+      sessionKey: draft.sessionKey,
+      text: "already sent",
+      createdAt: draft.updatedAt + 10
+    });
+
+    await firstController.destroy();
+    composer.textContent = "";
+
+    const secondController = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 2,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await secondController.start();
+    const stateAfterReload = await secondController.exportState();
+
+    expect(stateAfterReload.draftHeads[0].status).toBe("submitted");
+    expect(
+      document.querySelector("[data-typesure-restore-bar]")
+    ).not.toBeTruthy();
   });
 });
