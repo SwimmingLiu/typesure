@@ -1,3 +1,39 @@
+const BLOCK_TAGS = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "DD",
+  "DIV",
+  "DL",
+  "DT",
+  "FIELDSET",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "FORM",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "HR",
+  "LI",
+  "MAIN",
+  "NAV",
+  "OL",
+  "P",
+  "PRE",
+  "SECTION",
+  "TABLE",
+  "TR",
+  "TD",
+  "TH",
+  "UL"
+]);
+
 export function normalizeText(text) {
   if (text == null) {
     return "";
@@ -5,8 +41,94 @@ export function normalizeText(text) {
 
   return String(text)
     .replace(/\r\n/g, "\n")
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
-    .trimEnd();
+    .replace(/\u00A0/g, " ")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "");
+}
+
+export function isBlankText(text) {
+  return normalizeText(text).trim().length === 0;
+}
+
+function readContentEditableText(composer) {
+  const lines = [];
+  let currentLine = "";
+
+  function flushLine() {
+    lines.push(currentLine);
+    currentLine = "";
+  }
+
+  function visit(node, { isRoot = false } = {}) {
+    if (node.nodeType === node.TEXT_NODE) {
+      currentLine += node.nodeValue ?? "";
+      return;
+    }
+
+    if (node.nodeType !== node.ELEMENT_NODE) {
+      return;
+    }
+
+    const element = /** @type {HTMLElement} */ (node);
+    if (element.tagName === "BR") {
+      flushLine();
+      return;
+    }
+
+    const isBlock = !isRoot && BLOCK_TAGS.has(element.tagName);
+    const lineCountBefore = lines.length;
+    const lineTextBefore = currentLine;
+
+    for (const child of element.childNodes) {
+      visit(child);
+    }
+
+    if (isBlock) {
+      const blockProducedLine = lines.length > lineCountBefore;
+      const blockProducedText = currentLine !== lineTextBefore;
+
+      if (blockProducedLine || blockProducedText) {
+        flushLine();
+      } else {
+        lines.push("");
+      }
+    }
+  }
+
+  visit(composer, { isRoot: true });
+  if (currentLine || !lines.length) {
+    lines.push(currentLine);
+  }
+
+  while (lines.length > 1 && lines.at(-1) === "") {
+    lines.pop();
+  }
+
+  return normalizeText(lines.join("\n"));
+}
+
+function writeContentEditableText(composer, text) {
+  const value = normalizeText(text);
+  const document = composer.ownerDocument;
+  const preserveVisibleSpaces = (line) =>
+    line
+      .replace(/^ +/g, (spaces) => "\u00A0".repeat(spaces.length))
+      .replace(/ +$/g, (spaces) => "\u00A0".repeat(spaces.length))
+      .replace(/ {2,}/g, (spaces) => ` ${"\u00A0".repeat(spaces.length - 1)}`);
+
+  composer.replaceChildren();
+  if (!value) {
+    return;
+  }
+
+  value.split("\n").forEach((line, index, lines) => {
+    if (line) {
+      composer.append(document.createTextNode(preserveVisibleSpaces(line)));
+    }
+
+    if (index < lines.length - 1) {
+      composer.append(document.createElement("br"));
+    }
+  });
 }
 
 export function readComposerText(composer) {
@@ -18,7 +140,7 @@ export function readComposerText(composer) {
     return normalizeText(composer.value);
   }
 
-  return normalizeText(composer.textContent ?? "");
+  return readContentEditableText(composer);
 }
 
 export function writeComposerText(composer, text) {
@@ -29,7 +151,7 @@ export function writeComposerText(composer, text) {
   if ("value" in composer) {
     composer.value = text;
   } else {
-    composer.textContent = text;
+    writeContentEditableText(composer, text);
   }
 }
 

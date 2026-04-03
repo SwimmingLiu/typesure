@@ -12,7 +12,7 @@ describe("background shortcuts", () => {
     expect(getSiteFromUrl("https://chat.openai.com/c/abc")).toBe("chatgpt");
     expect(getSiteFromUrl("https://chatgpt.com/c/abc")).toBe("chatgpt");
     expect(getSiteFromUrl("https://gemini.google.com/app/abc")).toBe("gemini");
-    expect(getSiteFromUrl("https://example.com")).toBeNull();
+    expect(getSiteFromUrl("https://example.com/ask")).toBe("example.com");
   });
 
   it("picks the latest recoverable draft for the active site", () => {
@@ -82,6 +82,42 @@ describe("background shortcuts", () => {
       ok: false,
       action: "restore",
       sessionKey: "claude::latest"
+    });
+  });
+
+  it("restores the latest generic-site draft on unknown hosts", async () => {
+    const tabsApi = {
+      query: vi.fn().mockResolvedValue([
+        { id: 11, url: "https://mirror.example.ai/chat/thread-1" }
+      ]),
+      sendMessage: vi.fn().mockResolvedValue({ ok: true })
+    };
+    const db = {
+      listDraftHeads: vi.fn().mockResolvedValue([
+        {
+          sessionKey: "generic::older",
+          site: "mirror.example.ai",
+          status: "tracking",
+          updatedAt: 10
+        },
+        {
+          sessionKey: "generic::latest",
+          site: "mirror.example.ai",
+          status: "tracking",
+          updatedAt: 20
+        }
+      ])
+    };
+
+    const result = await handleShortcutCommand("restore-latest-draft", {
+      db,
+      tabsApi
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      action: "restore",
+      sessionKey: "generic::latest"
     });
   });
 });

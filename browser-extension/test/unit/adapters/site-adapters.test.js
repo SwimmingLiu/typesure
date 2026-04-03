@@ -7,6 +7,7 @@ import {
 } from "../../../src/adapters/index.js";
 import { claudeAdapter } from "../../../src/adapters/claude.js";
 import { chatgptAdapter } from "../../../src/adapters/chatgpt.js";
+import { genericAdapter } from "../../../src/adapters/generic.js";
 import { geminiAdapter } from "../../../src/adapters/gemini.js";
 
 function createComposerFixture({
@@ -39,7 +40,8 @@ describe("site adapters", () => {
     const registry = createAdapterRegistry([
       claudeAdapter,
       chatgptAdapter,
-      geminiAdapter
+      geminiAdapter,
+      genericAdapter
     ]);
 
     expect(getAdapterForHost(registry, "claude.ai")?.site).toBe("claude");
@@ -50,7 +52,7 @@ describe("site adapters", () => {
     expect(getAdapterForHost(registry, "gemini.google.com")?.site).toBe(
       "gemini"
     );
-    expect(getAdapterForHost(registry, "example.com")).toBeNull();
+    expect(getAdapterForHost(registry, "example.com")?.site).toBe("generic");
   });
 
   it("derives Claude identity from the conversation url and composer slot", () => {
@@ -87,6 +89,22 @@ describe("site adapters", () => {
     const composer = claudeAdapter.locateComposer(document);
     expect(composer).toBeTruthy();
     expect(composer.getAttribute("contenteditable")).toBe("true");
+  });
+
+  it("prefers a visible Claude composer over hidden fallbacks", () => {
+    const document = createComposerFixture({
+      site: "claude",
+      pathname: "/chat/fallback-2",
+      composerMarkup: `
+        <main>
+          <div class="ProseMirror" contenteditable="true" aria-hidden="true"></div>
+          <div class="ProseMirror" contenteditable="true" data-testid="visible-composer"></div>
+        </main>
+      `
+    });
+
+    const composer = claudeAdapter.locateComposer(document);
+    expect(composer?.getAttribute("data-testid")).toBe("visible-composer");
   });
 
   it("uses a temporary identity until a conversation key exists", () => {
@@ -207,5 +225,26 @@ describe("site adapters", () => {
 
     expect(identity.conversationKey).toBe("gem-77");
     expect(identity.site).toBe("gemini");
+  });
+
+  it("locates a generic textarea composer on unknown hosts", () => {
+    const document = createComposerFixture({
+      site: "claude",
+      host: "mirror.example.ai",
+      pathname: "/chat",
+      composerMarkup:
+        '<textarea placeholder="Message AI" data-testid="generic-composer"></textarea>'
+    });
+
+    const composer = genericAdapter.locateComposer(document);
+    const identity = genericAdapter.deriveIdentity({
+      composer,
+      document,
+      location: document.defaultView.location
+    });
+
+    expect(composer?.getAttribute("data-testid")).toBe("generic-composer");
+    expect(identity.site).toBe("generic");
+    expect(identity.conversationKey).toContain("mirror.example.ai");
   });
 });

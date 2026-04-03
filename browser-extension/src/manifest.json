@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "TypeSure",
   "version": "0.1.0",
-  "description": "Protect unsent drafts on supported AI websites.",
+  "description": "Protect unsent drafts on AI-style web inputs.",
   "permissions": ["storage", "tabs"],
   "commands": {
     "_execute_action": {
@@ -14,17 +14,12 @@
     "restore-latest-draft": {
       "description": "Restore the latest recoverable draft on the current supported site",
       "suggested_key": {
-        "default": "Alt+Shift+R",
-        "mac": "Command+Shift+R"
+        "default": "Alt+Shift+D",
+        "mac": "Command+Shift+D"
       }
     }
   },
-  "host_permissions": [
-    "https://claude.ai/*",
-    "https://chat.openai.com/*",
-    "https://chatgpt.com/*",
-    "https://gemini.google.com/*"
-  ],
+  "host_permissions": ["http://*/*", "https://*/*"],
   "background": {},
   "action": {
     "default_title": "TypeSure"

@@ -1,9 +1,54 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createDraftDatabase,
   DEFAULT_DB_NAME
 } from "../../../src/storage/indexed-db.js";
+
+function createMockStorageArea() {
+  const store = new Map();
+
+  return {
+    async get(keys = null) {
+      if (keys == null) {
+        return Object.fromEntries(store.entries());
+      }
+
+      if (typeof keys === "string") {
+        return store.has(keys) ? { [keys]: store.get(keys) } : {};
+      }
+
+      if (Array.isArray(keys)) {
+        return Object.fromEntries(
+          keys.filter((key) => store.has(key)).map((key) => [key, store.get(key)])
+        );
+      }
+
+      return Object.fromEntries(
+        Object.entries(keys).map(([key, fallback]) => [
+          key,
+          store.has(key) ? store.get(key) : fallback
+        ])
+      );
+    },
+
+    async set(values) {
+      for (const [key, value] of Object.entries(values)) {
+        store.set(key, value);
+      }
+    },
+
+    async remove(keys) {
+      for (const key of Array.isArray(keys) ? keys : [keys]) {
+        store.delete(key);
+      }
+    },
+
+    async clear() {
+      store.clear();
+    }
+  };
+}
 
 describe("indexed-db", () => {
   let db;
@@ -116,5 +161,36 @@ describe("indexed-db", () => {
     expect(second.lease.tabId).toBe(2);
     expect(third.granted).toBe(true);
     expect(third.lease.tabId).toBe(7);
+  });
+
+  it("shares draft heads across extension contexts when a storage area backend is provided", async () => {
+    const storageArea = createMockStorageArea();
+    vi.stubGlobal("indexedDB", undefined);
+
+    try {
+      const writerDb = createDraftDatabase("shared-context-test", {
+        storageArea
+      });
+      const readerDb = createDraftDatabase("shared-context-test", {
+        storageArea
+      });
+
+      await writerDb.saveDraftHead({
+        sessionKey: "claude::default::chat-123::primary",
+        site: "claude",
+        status: "tracking",
+        currentText: "shared draft",
+        lastNonEmptyText: "shared draft",
+        lastDestructiveBeforeText: "",
+        checkpoints: [],
+        updatedAt: 999
+      });
+
+      const drafts = await readerDb.listDraftHeads();
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0].currentText).toBe("shared draft");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -1,14 +1,63 @@
 import { readComposerText, writeComposerText } from "../shared/text.js";
 
-export function queryFirst(document, selectors) {
-  for (const selector of selectors) {
-    const match = document.querySelector(selector);
-    if (match) {
-      return match;
+export function isElementHidden(element) {
+  if (!element) {
+    return true;
+  }
+
+  if (
+    element.hidden ||
+    element.getAttribute("aria-hidden") === "true" ||
+    element.closest("[hidden],[aria-hidden='true']")
+  ) {
+    return true;
+  }
+
+  const { display, visibility } = element.style ?? {};
+  return display === "none" || visibility === "hidden";
+}
+
+export function isEditableTextElement(element) {
+  if (!element || isElementHidden(element)) {
+    return false;
+  }
+
+  if (element instanceof HTMLInputElement) {
+    const type = (element.type || "text").toLowerCase();
+    if (
+      ["password", "email", "number", "tel", "url", "date", "datetime-local"].includes(
+        type
+      )
+    ) {
+      return false;
     }
   }
 
-  return null;
+  if ("disabled" in element && element.disabled) {
+    return false;
+  }
+
+  if ("readOnly" in element && element.readOnly) {
+    return false;
+  }
+
+  return "value" in element || element.getAttribute("contenteditable") === "true";
+}
+
+export function queryFirst(document, selectors) {
+  const hiddenMatches = [];
+
+  for (const selector of selectors) {
+    const matches = Array.from(document.querySelectorAll(selector));
+    for (const match of matches) {
+      if (!isElementHidden(match)) {
+        return match;
+      }
+      hiddenMatches.push(match);
+    }
+  }
+
+  return hiddenMatches[0] ?? null;
 }
 
 export function createBaseAdapter({
@@ -102,4 +151,3 @@ export function createBaseAdapter({
     }
   };
 }
-

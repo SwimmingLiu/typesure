@@ -7,6 +7,207 @@ const STORE_TIMELINE = "event_timeline";
 const STORE_SITE_SETTINGS = "site_settings";
 const STORE_WRITER_LEASES = "writer_leases";
 
+const KEY_PREFIX = "typesure";
+const KEY_NAMESPACES = {
+  draftHeads: `${KEY_PREFIX}:draft_head:`,
+  checkpoints: `${KEY_PREFIX}:checkpoint:`,
+  timeline: `${KEY_PREFIX}:timeline:`,
+  siteSettings: `${KEY_PREFIX}:site_setting:`,
+  writerLeases: `${KEY_PREFIX}:writer_lease:`
+};
+
+function buildStorageKey(namespace, id) {
+  return `${namespace}${id}`;
+}
+
+function createRecordId(prefix) {
+  if (globalThis.crypto?.randomUUID) {
+    return `${prefix}:${globalThis.crypto.randomUUID()}`;
+  }
+
+  return `${prefix}:${Date.now()}:${Math.random().toString(16).slice(2)}`;
+}
+
+function defaultStorageArea() {
+  return globalThis.chrome?.storage?.local ?? null;
+}
+
+async function storageGet(storageArea, keys = null) {
+  return storageArea.get(keys);
+}
+
+async function storageSet(storageArea, values) {
+  await storageArea.set(values);
+}
+
+async function storageRemove(storageArea, keys) {
+  await storageArea.remove(keys);
+}
+
+async function listByNamespace(storageArea, namespace) {
+  const entries = await storageGet(storageArea, null);
+  return Object.entries(entries)
+    .filter(([key]) => key.startsWith(namespace))
+    .map(([, value]) => value);
+}
+
+function sortByCreatedAt(values) {
+  return [...values].sort((left, right) => (left.createdAt ?? 0) - (right.createdAt ?? 0));
+}
+
+function sortByUpdatedAt(values) {
+  return [...values].sort((left, right) => (left.updatedAt ?? 0) - (right.updatedAt ?? 0));
+}
+
+function createChromeStorageDraftDatabase(storageArea) {
+  return {
+    async saveDraftHead(head) {
+      await storageSet(storageArea, {
+        [buildStorageKey(KEY_NAMESPACES.draftHeads, head.sessionKey)]: head
+      });
+    },
+
+    async getDraftHead(sessionKey) {
+      const result = await storageGet(
+        storageArea,
+        buildStorageKey(KEY_NAMESPACES.draftHeads, sessionKey)
+      );
+      return result[buildStorageKey(KEY_NAMESPACES.draftHeads, sessionKey)];
+    },
+
+    async listDraftHeads() {
+      return sortByUpdatedAt(await listByNamespace(storageArea, KEY_NAMESPACES.draftHeads));
+    },
+
+    async deleteDraftHead(sessionKey) {
+      await storageRemove(
+        storageArea,
+        buildStorageKey(KEY_NAMESPACES.draftHeads, sessionKey)
+      );
+    },
+
+    async addCheckpoint(checkpoint) {
+      const record = {
+        ...checkpoint,
+        id: checkpoint.id ?? createRecordId("checkpoint")
+      };
+
+      await storageSet(storageArea, {
+        [buildStorageKey(KEY_NAMESPACES.checkpoints, record.id)]: record
+      });
+    },
+
+    async listCheckpoints(sessionKey) {
+      return sortByCreatedAt(
+        (await listByNamespace(storageArea, KEY_NAMESPACES.checkpoints)).filter(
+          (checkpoint) => checkpoint.sessionKey === sessionKey
+        )
+      );
+    },
+
+    async addTimelineEvent(event) {
+      const record = {
+        ...event,
+        id: event.id ?? createRecordId("timeline")
+      };
+
+      await storageSet(storageArea, {
+        [buildStorageKey(KEY_NAMESPACES.timeline, record.id)]: record
+      });
+    },
+
+    async listTimelineEvents({ site } = {}) {
+      const events = await listByNamespace(storageArea, KEY_NAMESPACES.timeline);
+      return sortByCreatedAt(site ? events.filter((event) => event.site === site) : events);
+    },
+
+    async setSiteSetting(site, value) {
+      await storageSet(storageArea, {
+        [buildStorageKey(KEY_NAMESPACES.siteSettings, site)]: {
+          site,
+          enabled: true,
+          ...value
+        }
+      });
+    },
+
+    async getSiteSetting(site) {
+      const result = await storageGet(
+        storageArea,
+        buildStorageKey(KEY_NAMESPACES.siteSettings, site)
+      );
+
+      return (
+        result[buildStorageKey(KEY_NAMESPACES.siteSettings, site)] ?? {
+          site,
+          enabled: true
+        }
+      );
+    },
+
+    async acquireWriterLease({ sessionKey, site, tabId, acquiredAt, ttlMs = 30_000 }) {
+      const storageKey = buildStorageKey(KEY_NAMESPACES.writerLeases, sessionKey);
+      const current = (await storageGet(storageArea, storageKey))[storageKey];
+
+      if (current && current.tabId !== tabId && acquiredAt - current.acquiredAt < current.ttlMs) {
+        return {
+          granted: false,
+          lease: current
+        };
+      }
+
+      const lease = {
+        sessionKey,
+        site,
+        tabId,
+        acquiredAt,
+        ttlMs
+      };
+
+      await storageSet(storageArea, {
+        [storageKey]: lease
+      });
+
+      return {
+        granted: true,
+        lease
+      };
+    },
+
+    async getWriterLease(sessionKey) {
+      const storageKey = buildStorageKey(KEY_NAMESPACES.writerLeases, sessionKey);
+      return (await storageGet(storageArea, storageKey))[storageKey];
+    },
+
+    async releaseWriterLease({ sessionKey, tabId }) {
+      const storageKey = buildStorageKey(KEY_NAMESPACES.writerLeases, sessionKey);
+      const lease = (await storageGet(storageArea, storageKey))[storageKey];
+
+      if (lease && lease.tabId === tabId) {
+        await storageRemove(storageArea, storageKey);
+      }
+    },
+
+    async exportAll() {
+      return {
+        draftHeads: await this.listDraftHeads(),
+        checkpoints: await listByNamespace(storageArea, KEY_NAMESPACES.checkpoints),
+        timeline: await listByNamespace(storageArea, KEY_NAMESPACES.timeline),
+        siteSettings: await listByNamespace(storageArea, KEY_NAMESPACES.siteSettings),
+        writerLeases: await listByNamespace(storageArea, KEY_NAMESPACES.writerLeases)
+      };
+    },
+
+    async clearAll() {
+      const allEntries = await storageGet(storageArea, null);
+      const keys = Object.keys(allEntries).filter((key) => key.startsWith(`${KEY_PREFIX}:`));
+      if (keys.length) {
+        await storageRemove(storageArea, keys);
+      }
+    }
+  };
+}
+
 function openDatabase(name) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, DB_VERSION);
@@ -59,9 +260,11 @@ async function withStore(dbPromise, storeNames, mode, fn) {
 
     let result;
 
-    Promise.resolve(fn(transaction, (value) => {
-      result = value;
-    })).catch((error) => {
+    Promise.resolve(
+      fn(transaction, (value) => {
+        result = value;
+      })
+    ).catch((error) => {
       reject(error);
       transaction.abort();
     });
@@ -79,7 +282,7 @@ function getAllByIndex(store, indexName, key) {
   return requestToPromise(store.index(indexName).getAll(IDBKeyRange.only(key)));
 }
 
-export function createDraftDatabase(name = DEFAULT_DB_NAME) {
+function createIndexedDbDraftDatabase(name = DEFAULT_DB_NAME) {
   const dbPromise = openDatabase(name);
 
   return {
@@ -251,10 +454,21 @@ export function createDraftDatabase(name = DEFAULT_DB_NAME) {
               STORE_TIMELINE,
               STORE_SITE_SETTINGS,
               STORE_WRITER_LEASES
-            ].map((name) => requestToPromise(tx.objectStore(name).clear()))
+            ].map((storeName) => requestToPromise(tx.objectStore(storeName).clear()))
           );
         }
       );
     }
   };
+}
+
+export function createDraftDatabase(
+  name = DEFAULT_DB_NAME,
+  { storageArea = defaultStorageArea() } = {}
+) {
+  if (storageArea) {
+    return createChromeStorageDraftDatabase(storageArea);
+  }
+
+  return createIndexedDbDraftDatabase(name);
 }

@@ -22,15 +22,23 @@
 
 1. Repeat the accidental-clear restore flow on `chat.openai.com` or `chatgpt.com`
 2. Repeat the refresh recovery flow on `gemini.google.com`
-3. Disable one site from the options page
-4. Confirm capture stops on that site while existing drafts remain exportable
+
+## Generic Site Smoke
+
+1. Open an AI mirror site or any unknown site with a chat-style input box
+2. Type multiline content with blank lines or Markdown formatting
+3. Wait 1-2 seconds for a checkpoint
+4. Clear the composer
+5. Confirm the inline restore bar appears
+6. Click `Restore`
+7. Confirm the formatting, line breaks, and spacing are preserved
 
 ## Shortcut Smoke
 
 1. Open `chrome://extensions/shortcuts`
 2. Confirm TypeSure exposes a shortcut for opening the popup and a shortcut for restoring the latest draft
 3. Customize the shortcuts if desired
-4. On a supported site with an unsent draft, trigger the restore shortcut and confirm the latest draft is restored
+4. On a supported or generic site with an unsent draft, trigger the restore shortcut and confirm the latest draft is restored
 5. Trigger the popup shortcut and confirm the recoverable draft list opens
 
 ## Run Status

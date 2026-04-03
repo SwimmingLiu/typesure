@@ -14,9 +14,18 @@ header {
   margin-bottom: 12px;
 }
 
+section + section {
+  margin-top: 14px;
+}
+
 h1 {
   margin: 0 0 4px;
   font-size: 18px;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
 }
 
 p {
@@ -60,6 +69,53 @@ p {
   gap: 8px;
 }
 
+[data-shortcuts-panel="true"] {
+  border-top: 1px solid rgba(18, 33, 32, 0.1);
+  padding-top: 12px;
+}
+
+[data-shortcut-list="true"] {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 8px;
+}
+
+[data-shortcut-item="true"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.54);
+  border: 1px solid rgba(18, 33, 32, 0.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+[data-shortcut-item="true"] strong {
+  display: block;
+  font-size: 12px;
+}
+
+[data-shortcut-item="true"] span {
+  color: #556a67;
+  font-size: 12px;
+}
+
+[data-shortcut-value="true"] {
+  background: rgba(18, 33, 32, 0.08);
+  border-radius: 999px;
+  color: #122120;
+  font-size: 12px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+[data-shortcut-note="true"] {
+  font-size: 12px;
+}
+
 button {
   border: 0;
   border-radius: 999px;
@@ -72,5 +128,6 @@ button {
 footer {
   margin-top: 14px;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 10px;
 }

@@ -1,4 +1,4 @@
-import { normalizeText } from "../shared/text.js";
+import { isBlankText, normalizeText } from "../shared/text.js";
 
 const STORAGE_PREFIX = "typesure:submitted:";
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -54,7 +54,7 @@ export function createSubmittedTombstoneStore({
       }
 
       const normalizedText = normalizeText(text);
-      if (!normalizedText) {
+      if (isBlankText(normalizedText)) {
         return false;
       }
 

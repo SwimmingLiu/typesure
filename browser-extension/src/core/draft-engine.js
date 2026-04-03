@@ -1,4 +1,4 @@
-import { normalizeText } from "../shared/text.js";
+import { isBlankText, normalizeText } from "../shared/text.js";
 
 export const MAX_ORDINARY_CHECKPOINTS = 5;
 
@@ -66,19 +66,19 @@ export function captureDraftInput(
   const previousText = normalizeText(session.currentText);
   const nextText = normalizeText(text);
   const previousNonEmptyText =
-    session.lastNonEmptyText || (previousText ? previousText : "");
+    session.lastNonEmptyText || (!isBlankText(previousText) ? previousText : "");
 
   let lastDestructiveBeforeText = session.lastDestructiveBeforeText;
   if (
     destructive &&
-    previousText &&
+    !isBlankText(previousText) &&
     previousText !== nextText &&
-    (!nextText || nextText.length <= previousText.length)
+    (isBlankText(nextText) || nextText.length <= previousText.length)
   ) {
     lastDestructiveBeforeText = previousText;
   }
 
-  const lastNonEmptyText = nextText || previousNonEmptyText;
+  const lastNonEmptyText = !isBlankText(nextText) ? nextText : previousNonEmptyText;
 
   const nextSession = {
     ...session,
@@ -88,7 +88,7 @@ export function captureDraftInput(
     updatedAt: timestamp,
     status: session.isComposing
       ? "composing"
-      : session.status === "submitted" && !nextText
+      : session.status === "submitted" && isBlankText(nextText)
         ? "submitted"
         : "tracking"
   };
@@ -135,9 +135,13 @@ export function markDraftSubmitted(session, timestamp = Date.now()) {
 
 export function getRecoverableText(session) {
   return (
-    normalizeText(session.lastDestructiveBeforeText) ||
-    normalizeText(session.lastNonEmptyText) ||
-    normalizeText(session.currentText)
+    (!isBlankText(session.lastDestructiveBeforeText)
+      ? normalizeText(session.lastDestructiveBeforeText)
+      : "") ||
+    (!isBlankText(session.lastNonEmptyText)
+      ? normalizeText(session.lastNonEmptyText)
+      : "") ||
+    (!isBlankText(session.currentText) ? normalizeText(session.currentText) : "")
   );
 }
 
@@ -152,7 +156,7 @@ export function canOfferInlineRestore({
     return false;
   }
 
-  if (normalizeText(currentText)) {
+  if (!isBlankText(currentText)) {
     return false;
   }
 

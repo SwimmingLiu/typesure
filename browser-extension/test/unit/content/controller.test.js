@@ -104,7 +104,7 @@ describe("browser controller", () => {
     expect(state.draftHeads[0].currentText).toBe("late draft");
   });
 
-  it("re-offers restore on focus when a recoverable draft exists and the composer is empty", async () => {
+  it("keeps a dismissed restore offer hidden until the draft changes", async () => {
     const document = createFixtureDocument();
     const controller = createBrowserController({
       adapterRegistry: defaultAdapterRegistry,
@@ -155,10 +155,99 @@ describe("browser controller", () => {
     );
     await waitForSettledWork();
 
+    expect(document.querySelector("[data-typesure-restore-bar]")).toBeNull();
+
+    composer.textContent = "new draft";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "new draft"
+      })
+    );
+    await waitForSettledWork();
+
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("beforeinput", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    composer.textContent = "";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    await waitForSettledWork();
+
     const state = await controller.exportState();
     expect(
       state.timeline.filter((entry) => entry.kind === "restore_offer")
     ).toHaveLength(2);
+  });
+
+  it("hides the restore offer after copy and keeps it hidden until the draft changes", async () => {
+    const document = createFixtureDocument({
+      site: "gemini"
+    });
+    document.defaultView.navigator.clipboard = {
+      writeText: async () => {}
+    };
+
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "gemini",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await controller.start();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "copy me";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "copy me"
+      })
+    );
+    await waitForSettledWork();
+
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("beforeinput", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    composer.textContent = "";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    await waitForSettledWork();
+
+    document.querySelector("[data-typesure-action='copy']")?.click();
+    await waitForSettledWork();
+
+    expect(document.querySelector("[data-typesure-restore-bar]")).toBeNull();
+
+    composer.dispatchEvent(
+      new document.defaultView.FocusEvent("focusin", {
+        bubbles: true
+      })
+    );
+    await waitForSettledWork();
+
+    expect(document.querySelector("[data-typesure-restore-bar]")).toBeNull();
   });
 
   it("treats zero-width placeholder residue as empty for inline restore", async () => {
@@ -196,6 +285,55 @@ describe("browser controller", () => {
       })
     );
     composer.textContent = "\u200B";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    await waitForSettledWork();
+
+    const state = await controller.exportState();
+    expect(
+      state.timeline.some((entry) => entry.kind === "restore_offer")
+    ).toBe(true);
+  });
+
+  it("treats whitespace-only placeholder residue as empty for inline restore", async () => {
+    const document = createFixtureDocument({
+      site: "chatgpt"
+    });
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "chatgpt",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await controller.start();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "recover whitespace";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "recover whitespace"
+      })
+    );
+    await waitForSettledWork();
+
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("beforeinput", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    composer.textContent = "\n  ";
     composer.dispatchEvent(
       new document.defaultView.InputEvent("input", {
         bubbles: true,

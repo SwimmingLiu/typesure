@@ -11,6 +11,9 @@ import {
   startComposition
 } from "../core/draft-engine.js";
 import { createDraftDatabase, DEFAULT_DB_NAME } from "../storage/indexed-db.js";
+import { writeTextToClipboard } from "../shared/clipboard.js";
+import { isBlankText, normalizeText } from "../shared/text.js";
+import { getDraftSiteKey } from "../shared/sites.js";
 import { createRestoreBar } from "./restore-bar.js";
 import { createSubmittedTombstoneStore } from "./submitted-tombstones.js";
 
@@ -18,10 +21,10 @@ function delay(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-function timelinePayload(session, adapter, event) {
+function timelinePayload(session, siteKey, adapter, event) {
   return {
     sessionKey: session?.sessionKey ?? `${adapter.site}::unbound`,
-    site: adapter.site,
+    site: siteKey,
     createdAt: event.createdAt ?? Date.now(),
     ...event
   };
@@ -39,12 +42,6 @@ function hydrateSession(head, identity, tabId) {
     ownerTabId: tabId,
     sessionKey: createSessionKey(identity)
   };
-}
-
-async function writeClipboard(text) {
-  if (navigator?.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-  }
 }
 
 export function createBrowserController({
@@ -74,6 +71,7 @@ export function createBrowserController({
   let lease = null;
   let restoreBar = null;
   let checkpointTimer = null;
+  let restoreRecheckTimer = null;
   let observer = null;
   let pendingBeforeInput = null;
   let pendingSubmitText = null;
@@ -85,10 +83,31 @@ export function createBrowserController({
   let siteSetting = {
     enabled: true
   };
+  let suppressedOfferFingerprint = null;
+  let activityVersion = 0;
+  let visibleOfferFingerprint = null;
 
-  function hideRestoreBar() {
+  function currentSiteKey() {
+    return getDraftSiteKey(adapter?.site ?? null, location.hostname);
+  }
+
+  function hideRestoreBar(reason = "unknown") {
     restoreBar?.destroy();
     restoreBar = null;
+    visibleOfferFingerprint = null;
+  }
+
+  function bumpActivityVersion() {
+    activityVersion += 1;
+    return activityVersion;
+  }
+
+  function createOfferFingerprint(recoverableText) {
+    if (!session || !recoverableText) {
+      return null;
+    }
+
+    return `${session.sessionKey}::${recoverableText}`;
   }
 
   async function addTimeline(event) {
@@ -96,7 +115,7 @@ export function createBrowserController({
       return;
     }
 
-    await db.addTimelineEvent(timelinePayload(session, adapter, event));
+    await db.addTimelineEvent(timelinePayload(session, currentSiteKey(), adapter, event));
   }
 
   async function saveHead() {
@@ -106,7 +125,7 @@ export function createBrowserController({
 
     await db.saveDraftHead({
       sessionKey: session.sessionKey,
-      site: adapter.site,
+      site: currentSiteKey(),
       identity: session.identity,
       status: session.status,
       currentText: session.currentText,
@@ -125,7 +144,7 @@ export function createBrowserController({
 
     const result = await db.acquireWriterLease({
       sessionKey: session.sessionKey,
-      site: adapter.site,
+      site: currentSiteKey(),
       tabId,
       acquiredAt: now(),
       ttlMs: 30_000
@@ -145,7 +164,7 @@ export function createBrowserController({
     }
 
     const recoverableText = getRecoverableText(session);
-    if (!recoverableText) {
+    if (isBlankText(recoverableText)) {
       return false;
     }
 
@@ -186,7 +205,7 @@ export function createBrowserController({
     });
 
     session = markDraftSubmitted(session, createdAt);
-    hideRestoreBar();
+    hideRestoreBar("submit_confirmed");
 
     return captured;
   }
@@ -219,6 +238,23 @@ export function createBrowserController({
     checkpointTimer = null;
   }
 
+  function clearRestoreRecheckTimer() {
+    if (!restoreRecheckTimer) {
+      return;
+    }
+
+    window.clearTimeout(restoreRecheckTimer);
+    restoreRecheckTimer = null;
+  }
+
+  function scheduleRestoreRecheck() {
+    clearRestoreRecheckTimer();
+    restoreRecheckTimer = window.setTimeout(() => {
+      restoreRecheckTimer = null;
+      void showRestoreOffer();
+    }, 30);
+  }
+
   async function flushCheckpoint(reason) {
     if (!composer || !session || !siteSetting.enabled || composing) {
       return;
@@ -235,7 +271,7 @@ export function createBrowserController({
     await saveHead();
     await db.addCheckpoint({
       sessionKey: session.sessionKey,
-      site: adapter.site,
+      site: currentSiteKey(),
       text: session.currentText,
       reason,
       createdAt: timestamp
@@ -245,6 +281,29 @@ export function createBrowserController({
       reason,
       createdAt: timestamp
     });
+  }
+
+  async function applyRestoreText(text) {
+    const expectedText = normalizeText(text);
+    if (!expectedText) {
+      return;
+    }
+
+    const targetComposer = adapter.locateComposer(document) ?? composer;
+    if (!targetComposer) {
+      return;
+    }
+
+    composer = targetComposer;
+    adapter.applyRestore({ composer: targetComposer, text: expectedText });
+    await delay(0);
+
+    if (adapter.readText(targetComposer) === expectedText) {
+      return;
+    }
+
+    adapter.applyRestore({ composer: targetComposer, text: expectedText });
+    await delay(0);
   }
 
   function scheduleCheckpoint() {
@@ -303,14 +362,20 @@ export function createBrowserController({
   }
 
   async function showRestoreOffer() {
-    hideRestoreBar();
-
     if (!session || !composer || session.status === "submitted") {
       return;
     }
 
     const recoverableText = getRecoverableText(session);
-    if (!recoverableText) {
+    if (isBlankText(recoverableText)) {
+      return;
+    }
+
+    const offerFingerprint = createOfferFingerprint(recoverableText);
+    if (offerFingerprint && offerFingerprint === suppressedOfferFingerprint) {
+      if (visibleOfferFingerprint === offerFingerprint) {
+        hideRestoreBar("show_restore_offer:suppressed");
+      }
       return;
     }
 
@@ -322,12 +387,20 @@ export function createBrowserController({
       session,
       tabId
     });
-    const conflict = Boolean(currentText) && currentText !== recoverableText;
+    const conflict = !isBlankText(currentText) && currentText !== recoverableText;
 
     if (!inline && !conflict) {
+      if (visibleOfferFingerprint === offerFingerprint) {
+        hideRestoreBar("show_restore_offer:invalid");
+      }
       return;
     }
 
+    if (restoreBar && visibleOfferFingerprint === offerFingerprint) {
+      return;
+    }
+
+    hideRestoreBar("show_restore_offer:replace");
     restoreBar = createRestoreBar({
       mode: conflict ? "conflict" : "restore",
       site: adapter.site,
@@ -335,7 +408,11 @@ export function createBrowserController({
         ? "Saved draft differs from the current composer."
         : "Recovered unsent draft is ready.",
       onRestore: async () => {
-        adapter.applyRestore({ composer, text: recoverableText });
+        bumpActivityVersion();
+        suppressedOfferFingerprint = null;
+        composer?.focus?.();
+        hideRestoreBar("action:restore");
+        await applyRestoreText(recoverableText);
         await flushCheckpoint("restore_apply");
         await addTimeline({
           kind: "restore_attempt",
@@ -343,10 +420,13 @@ export function createBrowserController({
           path: "inline",
           createdAt: now()
         });
-        hideRestoreBar();
       },
       onReplace: async () => {
-        adapter.applyRestore({ composer, text: recoverableText });
+        bumpActivityVersion();
+        suppressedOfferFingerprint = null;
+        composer?.focus?.();
+        hideRestoreBar("action:replace");
+        await applyRestoreText(recoverableText);
         await flushCheckpoint("restore_replace");
         await addTimeline({
           kind: "restore_attempt",
@@ -354,28 +434,36 @@ export function createBrowserController({
           path: "inline-conflict",
           createdAt: now()
         });
-        hideRestoreBar();
       },
       onCopy: async () => {
-        await writeClipboard(recoverableText);
+        bumpActivityVersion();
+        suppressedOfferFingerprint = offerFingerprint;
+        hideRestoreBar("action:copy");
+        const copied = await writeTextToClipboard(recoverableText, {
+          document,
+          navigatorObject: navigator
+        });
         await addTimeline({
           kind: "restore_attempt",
-          outcome: "copied",
+          outcome: copied ? "copied" : "copy_failed",
           path: conflict ? "inline-conflict" : "inline",
           createdAt: now()
         });
       },
       onDismiss: async () => {
+        bumpActivityVersion();
+        suppressedOfferFingerprint = offerFingerprint;
+        hideRestoreBar("action:dismiss");
         await addTimeline({
           kind: "restore_attempt",
           outcome: "dismissed",
           path: conflict ? "inline-conflict" : "inline",
           createdAt: now()
         });
-        hideRestoreBar();
       }
     });
     restoreBar.mount();
+    visibleOfferFingerprint = offerFingerprint;
     await addTimeline({
       kind: "restore_offer",
       outcome: conflict ? "conflict" : "inline",
@@ -388,11 +476,15 @@ export function createBrowserController({
       return;
     }
 
+    const reconcileVersion = activityVersion;
     composer = adapter.locateComposer(document);
     health = adapter.healthCheck(document);
 
     if (!composer || !health.healthy) {
-      hideRestoreBar();
+      if (reconcileVersion !== activityVersion) {
+        return;
+      }
+      hideRestoreBar("reconcile:unhealthy");
       await addTimeline({
         kind: "health_failure",
         reason: health.reason ?? "composer_not_found",
@@ -411,7 +503,7 @@ export function createBrowserController({
     await acquireLease();
     bindComposerListeners();
 
-    if (showOffer) {
+    if (showOffer && reconcileVersion === activityVersion) {
       await showRestoreOffer();
     }
   }
@@ -451,8 +543,12 @@ export function createBrowserController({
       return;
     }
 
-    if (text) {
+    bumpActivityVersion();
+
+    if (!isBlankText(text)) {
       submittedTombstones.clear(session.sessionKey);
+      suppressedOfferFingerprint = null;
+      hideRestoreBar("input:non_empty");
     }
 
     const timestamp = now();
@@ -468,6 +564,7 @@ export function createBrowserController({
     if (destructive) {
       await flushCheckpoint("destructive_change");
       await showRestoreOffer();
+      scheduleRestoreRecheck();
       return;
     }
 
@@ -525,7 +622,7 @@ export function createBrowserController({
     await saveHead();
     await db.addCheckpoint({
       sessionKey: session.sessionKey,
-      site: adapter.site,
+      site: currentSiteKey(),
       text: session.currentText,
       reason: "compositionend",
       createdAt: session.updatedAt
@@ -583,7 +680,7 @@ export function createBrowserController({
           return;
         }
 
-        if (!composer || !recoverableText) {
+        if (!composer || isBlankText(recoverableText)) {
           sendResponse({ ok: false });
           return;
         }
@@ -685,6 +782,7 @@ export function createBrowserController({
     async destroy() {
       destroyed = true;
       clearCheckpointTimer();
+      clearRestoreRecheckTimer();
       hideRestoreBar();
       observer?.disconnect();
       if (session && tabId != null) {

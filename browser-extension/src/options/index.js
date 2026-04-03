@@ -1,7 +1,11 @@
+import {
+  AI_SITE_EXAMPLES,
+  SHORTCUT_SETTINGS_URL,
+  buildShortcutRows
+} from "../shared/extension-ui.js";
 import { createDraftDatabase } from "../storage/indexed-db.js";
 
 const db = createDraftDatabase();
-const SITES = ["claude", "chatgpt", "gemini"];
 
 function downloadJson(payload) {
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -15,27 +19,60 @@ function downloadJson(payload) {
   URL.revokeObjectURL(url);
 }
 
-async function renderSiteSettings() {
-  const form = document.querySelector("[data-site-settings='true']");
-  form.innerHTML = "";
+function getPlatformKey() {
+  return /mac/i.test(navigator.platform) ? "mac" : "default";
+}
 
-  for (const site of SITES) {
-    const setting = await db.getSiteSetting(site);
-    const row = document.createElement("label");
-    row.setAttribute("data-site-row", "true");
-    row.innerHTML = `
-      <span>${site}</span>
-      <input type="checkbox" ${setting.enabled ? "checked" : ""} />
-    `;
+async function getShortcutRows() {
+  try {
+    const commands = await chrome.commands?.getAll?.();
+    return buildShortcutRows(commands ?? [], getPlatformKey());
+  } catch {
+    return buildShortcutRows([], getPlatformKey());
+  }
+}
 
-    row.querySelector("input")?.addEventListener("change", async (event) => {
-      await db.setSiteSetting(site, {
-        enabled: event.currentTarget.checked,
-        updatedAt: Date.now()
-      });
+async function openShortcutSettings(status) {
+  try {
+    await chrome.tabs.create({
+      url: SHORTCUT_SETTINGS_URL
     });
+    status.textContent = "Shortcut settings opened in a new tab.";
+  } catch {
+    status.textContent = `Open ${SHORTCUT_SETTINGS_URL} to customize shortcuts.`;
+  }
+}
 
-    form.append(row);
+async function renderExamples() {
+  const list = document.querySelector("[data-ai-example-list='true']");
+  list.innerHTML = "";
+
+  for (const name of AI_SITE_EXAMPLES) {
+    const item = document.createElement("li");
+    item.innerHTML = `
+      <div>
+        <strong>${name}</strong>
+        <span>Covered by dedicated adapter logic or generic chat-input protection.</span>
+      </div>
+    `;
+    list.append(item);
+  }
+}
+
+async function renderShortcuts() {
+  const list = document.querySelector("[data-shortcut-list='true']");
+  list.innerHTML = "";
+
+  for (const row of await getShortcutRows()) {
+    const item = document.createElement("li");
+    item.innerHTML = `
+      <div>
+        <strong>${row.title}</strong>
+        <span>${row.description}</span>
+      </div>
+      <span data-shortcut-value="true">${row.shortcut}</span>
+    `;
+    list.append(item);
   }
 }
 
@@ -49,9 +86,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.querySelector("[data-reset='true']")?.addEventListener("click", async () => {
     await db.clearAll();
-    await renderSiteSettings();
     status.textContent = "Local state reset.";
   });
 
-  void renderSiteSettings();
+  document
+    .querySelector("[data-open-shortcuts='true']")
+    ?.addEventListener("click", async () => {
+      await openShortcutSettings(status);
+    });
+
+  void renderExamples();
+  void renderShortcuts();
 });

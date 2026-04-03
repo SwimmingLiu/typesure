@@ -60,7 +60,8 @@ export async function startFixtureServer(rootDir) {
     if (
       url.pathname.startsWith("/claude/") ||
       url.pathname.startsWith("/chatgpt/") ||
-      url.pathname.startsWith("/gemini/")
+      url.pathname.startsWith("/gemini/") ||
+      url.pathname.startsWith("/generic/")
     ) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(fixtureHtml());
@@ -99,4 +100,3 @@ export async function startFixtureServer(rootDir) {
     }
   };
 }
-

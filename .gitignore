@@ -142,3 +142,11 @@ vite.config.ts.timestamp-*
 .gstack/
 playwright-report/
 test-results/
+
+# Local extension packaging artifacts
+browser-extension/TypeSure-*-chromium.zip
+browser-extension/TypeSure-*-chromium/
+
+
+# docs
+.docs

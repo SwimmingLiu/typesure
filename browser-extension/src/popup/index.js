@@ -1,16 +1,54 @@
 import { getRecoverableText } from "../core/draft-engine.js";
+import {
+  SHORTCUT_SETTINGS_URL,
+  buildShortcutRows
+} from "../shared/extension-ui.js";
+import { writeTextToClipboard } from "../shared/clipboard.js";
+import { resolveSiteKeyFromHostname } from "../shared/sites.js";
 import { createDraftDatabase } from "../storage/indexed-db.js";
 
 const db = createDraftDatabase();
-const SITE_BY_HOST = {
-  "claude.ai": "claude",
-  "chat.openai.com": "chatgpt",
-  "chatgpt.com": "chatgpt",
-  "gemini.google.com": "gemini"
-};
 
-async function copyText(text) {
-  await navigator.clipboard.writeText(text);
+function getPlatformKey() {
+  return /mac/i.test(navigator.platform) ? "mac" : "default";
+}
+
+async function getShortcutRows() {
+  try {
+    const commands = await chrome.commands?.getAll?.();
+    return buildShortcutRows(commands ?? [], getPlatformKey());
+  } catch {
+    return buildShortcutRows([], getPlatformKey());
+  }
+}
+
+async function openShortcutSettings(status) {
+  try {
+    await chrome.tabs.create({
+      url: SHORTCUT_SETTINGS_URL
+    });
+    status.textContent = "Shortcut settings opened in a new tab.";
+  } catch {
+    status.textContent = `Open ${SHORTCUT_SETTINGS_URL} to customize shortcuts.`;
+  }
+}
+
+async function renderShortcuts() {
+  const list = document.querySelector("[data-shortcut-list='true']");
+  list.innerHTML = "";
+
+  for (const row of await getShortcutRows()) {
+    const item = document.createElement("li");
+    item.setAttribute("data-shortcut-item", "true");
+    item.innerHTML = `
+      <div>
+        <strong>${row.title}</strong>
+        <span>${row.description}</span>
+      </div>
+      <span data-shortcut-value="true">${row.shortcut}</span>
+    `;
+    list.append(item);
+  }
 }
 
 async function render() {
@@ -24,8 +62,20 @@ async function render() {
     currentWindow: true
   });
 
-  const site =
-    activeTab?.url ? SITE_BY_HOST[new URL(activeTab.url).hostname] ?? null : null;
+  let site = null;
+  let host = null;
+  try {
+    if (activeTab?.url) {
+      const parsed = new URL(activeTab.url);
+      if (["http:", "https:"].includes(parsed.protocol)) {
+        host = parsed.hostname;
+        site = resolveSiteKeyFromHostname(parsed.hostname);
+      }
+    }
+  } catch {
+    site = null;
+    host = null;
+  }
 
   const filtered = drafts
     .filter((draft) => draft.status !== "submitted")
@@ -33,8 +83,8 @@ async function render() {
     .sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0));
 
   status.textContent = site
-    ? `Current site: ${site}`
-    : "Open a supported AI site to restore into the active tab.";
+    ? `Current site: ${host ?? site}`
+    : "Open a webpage with a recoverable draft to restore into the active tab.";
 
   if (!filtered.length) {
     list.innerHTML =
@@ -58,7 +108,7 @@ async function render() {
     item
       .querySelector("[data-action='copy']")
       ?.addEventListener("click", async () => {
-        await copyText(getRecoverableText(draft));
+        await writeTextToClipboard(getRecoverableText(draft));
       });
 
     item
@@ -75,7 +125,7 @@ async function render() {
         });
 
         if (!response?.ok) {
-          await copyText(getRecoverableText(draft));
+          await writeTextToClipboard(getRecoverableText(draft));
         }
       });
 
@@ -84,8 +134,18 @@ async function render() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const status = document.querySelector("[data-popup-status='true']");
+
   document
     .querySelector("[data-open-options='true']")
     ?.addEventListener("click", () => chrome.runtime.openOptionsPage());
+
+  document
+    .querySelector("[data-open-shortcuts='true']")
+    ?.addEventListener("click", async () => {
+      await openShortcutSettings(status);
+    });
+
   void render();
+  void renderShortcuts();
 });

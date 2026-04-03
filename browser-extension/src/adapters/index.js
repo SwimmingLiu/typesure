@@ -1,11 +1,13 @@
 import { chatgptAdapter } from "./chatgpt.js";
 import { claudeAdapter } from "./claude.js";
+import { genericAdapter } from "./generic.js";
 import { geminiAdapter } from "./gemini.js";
 
 export function createAdapterRegistry(adapters = [
   claudeAdapter,
   chatgptAdapter,
-  geminiAdapter
+  geminiAdapter,
+  genericAdapter
 ]) {
   return adapters.map((adapter) => {
     const required = [
@@ -34,9 +36,10 @@ export function getAdapterForHost(registry, host) {
   return (
     registry.find((adapter) =>
       adapter.hosts.some((candidate) => candidate === host)
-    ) ?? null
+    ) ??
+    registry.find((adapter) => adapter.site === "generic") ??
+    null
   );
 }
 
 export const defaultAdapterRegistry = createAdapterRegistry();
-

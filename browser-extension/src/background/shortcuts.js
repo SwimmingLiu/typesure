@@ -1,11 +1,5 @@
 import { createDraftDatabase } from "../storage/indexed-db.js";
-
-const SITE_BY_HOST = {
-  "claude.ai": "claude",
-  "chat.openai.com": "chatgpt",
-  "chatgpt.com": "chatgpt",
-  "gemini.google.com": "gemini"
-};
+import { resolveSiteKeyFromHostname } from "../shared/sites.js";
 
 export function getSiteFromUrl(url) {
   if (!url) {
@@ -13,7 +7,12 @@ export function getSiteFromUrl(url) {
   }
 
   try {
-    return SITE_BY_HOST[new URL(url).hostname] ?? null;
+    const parsed = new URL(url);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      return null;
+    }
+
+    return resolveSiteKeyFromHostname(parsed.hostname);
   } catch {
     return null;
   }

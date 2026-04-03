@@ -39,12 +39,7 @@ manifest.action.default_popup = "popup.html";
 manifest.options_page = "options.html";
 manifest.content_scripts = [
   {
-    matches: [
-      "https://claude.ai/*",
-      "https://chat.openai.com/*",
-      "https://chatgpt.com/*",
-      "https://gemini.google.com/*"
-    ],
+    matches: ["http://*/*", "https://*/*"],
     js: ["content.js"],
     run_at: "document_idle"
   }
