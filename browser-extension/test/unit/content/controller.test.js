@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { JSDOM } from "jsdom";
+
+import { defaultAdapterRegistry } from "../../../src/adapters/index.js";
+import { createBrowserController } from "../../../src/content/controller.js";
+
+function createFixtureDocument({
+  site = "claude",
+  pathname = "/chat/abc123",
+  withComposer = true
+} = {}) {
+  const host =
+    site === "chatgpt"
+      ? "chat.openai.com"
+      : site === "gemini"
+        ? "gemini.google.com"
+        : "claude.ai";
+
+  const composerMarkup = withComposer
+    ? '<div data-testid="chat-input"><div contenteditable="true" data-typesure-composer="primary" data-testid="composer"></div></div><button data-testid="send-button">Send</button>'
+    : "";
+
+  const dom = new JSDOM(
+    `<!doctype html><html><body data-typesure-account="fixture-user"><section data-testid="messages"></section>${composerMarkup}</body></html>`,
+    {
+      url: `https://${host}${pathname}`
+    }
+  );
+
+  return dom.window.document;
+}
+
+async function waitForSettledWork() {
+  await new Promise((resolve) => setTimeout(resolve, 25));
+}
+
+describe("browser controller", () => {
+  let dbName;
+
+  beforeEach(() => {
+    dbName = `typesure-controller-${crypto.randomUUID()}`;
+  });
+
+  it("records a health failure when the composer cannot be found", async () => {
+    const document = createFixtureDocument({
+      withComposer: false
+    });
+
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 1
+    });
+
+    await controller.start();
+    const state = await controller.exportState();
+
+    expect(state.timeline.some((entry) => entry.kind === "health_failure")).toBe(
+      true
+    );
+  });
+
+  it("preserves existing drafts when a site kill-switch is enabled", async () => {
+    const document = createFixtureDocument();
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await controller.start();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "first draft";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "first draft"
+      })
+    );
+    await waitForSettledWork();
+
+    await controller.setSiteEnabled(false);
+
+    composer.textContent = "should not save";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "should not save"
+      })
+    );
+    await waitForSettledWork();
+
+    const state = await controller.exportState();
+    expect(state.draftHeads).toHaveLength(1);
+    expect(state.draftHeads[0].currentText).toBe("first draft");
+    expect(state.timeline.some((entry) => entry.kind === "site_disabled")).toBe(
+      true
+    );
+  });
+
+  it("treats incognito as an unsupported V1 context", async () => {
+    const document = createFixtureDocument();
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      incognito: true,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 1
+    });
+
+    await controller.start();
+    const state = await controller.exportState();
+
+    expect(state.draftHeads).toHaveLength(0);
+    expect(
+      state.timeline.some((entry) => entry.kind === "unsupported_context")
+    ).toBe(true);
+  });
+});

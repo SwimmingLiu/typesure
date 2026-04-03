@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "TypeSure",
+  "version": "0.1.0",
+  "description": "Protect unsent drafts on supported AI websites.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "https://claude.ai/*",
+    "https://chat.openai.com/*",
+    "https://gemini.google.com/*"
+  ],
+  "background": {},
+  "action": {
+    "default_title": "TypeSure"
+  },
+  "options_page": "",
+  "content_scripts": []
+}

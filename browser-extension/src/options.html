@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TypeSure Settings</title>
+    <link rel="stylesheet" href="./options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>TypeSure Settings</h1>
+        <p>Supported in V1: claude.ai, chat.openai.com, gemini.google.com.</p>
+      </header>
+      <section>
+        <h2>Site Kill-Switches</h2>
+        <form data-site-settings="true"></form>
+      </section>
+      <section>
+        <h2>Local Controls</h2>
+        <div data-actions="true">
+          <button type="button" data-export="true">Export Local Data</button>
+          <button type="button" data-reset="true">Reset Local State</button>
+        </div>
+        <p data-options-status="true"></p>
+      </section>
+      <section>
+        <h2>Unsupported in V1</h2>
+        <ul>
+          <li>Incognito/private windows</li>
+          <li>Attachments and structured rich content</li>
+          <li>Desktop apps and terminal capture</li>
+        </ul>
+      </section>
+    </main>
+    <script type="module" src="./options.js"></script>
+  </body>
+</html>
