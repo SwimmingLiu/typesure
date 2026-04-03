@@ -3,7 +3,10 @@ export function normalizeText(text) {
     return "";
   }
 
-  return String(text).replace(/\r\n/g, "\n").trimEnd();
+  return String(text)
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .trimEnd();
 }
 
 export function readComposerText(composer) {
@@ -33,4 +36,3 @@ export function writeComposerText(composer, text) {
 export function textChanged(previousText, nextText) {
   return normalizeText(previousText) !== normalizeText(nextText);
 }
-

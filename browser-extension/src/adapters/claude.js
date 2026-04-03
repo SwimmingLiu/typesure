@@ -14,6 +14,10 @@ export const claudeAdapter = createBaseAdapter({
   hosts: ["claude.ai"],
   composerSelectors: [
     "[data-testid='chat-input'] [contenteditable='true']",
+    "main .ProseMirror[contenteditable='true']",
+    "main [contenteditable='true'][role='textbox']",
+    "main [data-slate-editor='true'][contenteditable='true']",
+    "main [contenteditable='true'][enterkeyhint='send']",
     "[contenteditable='true'][data-typesure-composer='primary']",
     "textarea[data-typesure-composer='primary']",
     "textarea"
@@ -30,4 +34,3 @@ export const claudeAdapter = createBaseAdapter({
   ],
   deriveConversationKey: deriveClaudeConversationKey
 });
-

@@ -11,7 +11,7 @@ function deriveChatgptConversationKey(location) {
 
 export const chatgptAdapter = createBaseAdapter({
   site: "chatgpt",
-  hosts: ["chat.openai.com"],
+  hosts: ["chat.openai.com", "chatgpt.com"],
   composerSelectors: [
     "#prompt-textarea",
     "textarea[data-typesure-composer='primary']",

@@ -64,6 +64,152 @@ describe("browser controller", () => {
     );
   });
 
+  it("starts capturing once the composer appears after bootstrap", async () => {
+    const document = createFixtureDocument({
+      withComposer: false
+    });
+
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await controller.start();
+
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<div data-testid="chat-input"><div contenteditable="true" data-typesure-composer="primary" data-testid="composer"></div></div><button data-testid="send-button">Send</button>'
+    );
+    await waitForSettledWork();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "late draft";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "late draft"
+      })
+    );
+    await waitForSettledWork();
+
+    const state = await controller.exportState();
+    expect(state.draftHeads).toHaveLength(1);
+    expect(state.draftHeads[0].currentText).toBe("late draft");
+  });
+
+  it("re-offers restore on focus when a recoverable draft exists and the composer is empty", async () => {
+    const document = createFixtureDocument();
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "chatgpt",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await controller.start();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "recover me";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "recover me"
+      })
+    );
+    await waitForSettledWork();
+
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("beforeinput", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    composer.textContent = "";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    await waitForSettledWork();
+
+    document.querySelector("[data-typesure-action='dismiss']")?.click();
+    await waitForSettledWork();
+
+    composer.dispatchEvent(
+      new document.defaultView.FocusEvent("focusin", {
+        bubbles: true
+      })
+    );
+    await waitForSettledWork();
+
+    const state = await controller.exportState();
+    expect(
+      state.timeline.filter((entry) => entry.kind === "restore_offer")
+    ).toHaveLength(2);
+  });
+
+  it("treats zero-width placeholder residue as empty for inline restore", async () => {
+    const document = createFixtureDocument({
+      site: "gemini"
+    });
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "gemini",
+      tabId: 1,
+      idleCheckpointMs: 10,
+      forceCheckpointMs: 20
+    });
+
+    await controller.start();
+
+    const composer = document.querySelector("[data-testid='composer']");
+    composer.textContent = "recover zero width";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "insertText",
+        data: "recover zero width"
+      })
+    );
+    await waitForSettledWork();
+
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("beforeinput", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    composer.textContent = "\u200B";
+    composer.dispatchEvent(
+      new document.defaultView.InputEvent("input", {
+        bubbles: true,
+        inputType: "deleteContentBackward"
+      })
+    );
+    await waitForSettledWork();
+
+    const state = await controller.exportState();
+    expect(
+      state.timeline.some((entry) => entry.kind === "restore_offer")
+    ).toBe(true);
+  });
+
   it("preserves existing drafts when a site kill-switch is enabled", async () => {
     const document = createFixtureDocument();
     const controller = createBrowserController({

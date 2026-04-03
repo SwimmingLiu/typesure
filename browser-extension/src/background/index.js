@@ -1,3 +1,5 @@
+import { handleShortcutCommand } from "./shortcuts.js";
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== "typesure:get-tab-context") {
     return undefined;
@@ -9,4 +11,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     url: sender.tab?.url ?? null
   });
   return false;
+});
+
+chrome.commands?.onCommand?.addListener((command) => {
+  void handleShortcutCommand(command);
 });

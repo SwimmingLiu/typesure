@@ -13,7 +13,8 @@ function createComposerFixture({
   site = "claude",
   pathname = "/chat/abc123",
   composerMarkup = '<div data-testid="chat-input"><div contenteditable="true" data-typesure-composer="primary"></div></div>',
-  bodyAttrs = ""
+  bodyAttrs = "",
+  host = null
 } = {}) {
   const dom = new JSDOM(
     `<!doctype html><html><body ${bodyAttrs}>
@@ -26,7 +27,7 @@ function createComposerFixture({
       </main>
     </body></html>`,
     {
-      url: `https://${site === "chatgpt" ? "chat.openai.com" : site === "gemini" ? "gemini.google.com" : "claude.ai"}${pathname}`
+      url: `https://${host ?? (site === "chatgpt" ? "chat.openai.com" : site === "gemini" ? "gemini.google.com" : "claude.ai")}${pathname}`
     }
   );
 
@@ -45,6 +46,7 @@ describe("site adapters", () => {
     expect(getAdapterForHost(registry, "chat.openai.com")?.site).toBe(
       "chatgpt"
     );
+    expect(getAdapterForHost(registry, "chatgpt.com")?.site).toBe("chatgpt");
     expect(getAdapterForHost(registry, "gemini.google.com")?.site).toBe(
       "gemini"
     );
@@ -72,6 +74,19 @@ describe("site adapters", () => {
       composerSlot: "primary",
       temporary: false
     });
+  });
+
+  it("locates Claude fallback composers when the primary test id is absent", () => {
+    const document = createComposerFixture({
+      site: "claude",
+      pathname: "/chat/fallback-1",
+      composerMarkup:
+        '<main><div class="ProseMirror" contenteditable="true" role="textbox"></div></main>'
+    });
+
+    const composer = claudeAdapter.locateComposer(document);
+    expect(composer).toBeTruthy();
+    expect(composer.getAttribute("contenteditable")).toBe("true");
   });
 
   it("uses a temporary identity until a conversation key exists", () => {
@@ -151,6 +166,28 @@ describe("site adapters", () => {
 
     expect(identity.conversationKey).toBe("thread-42");
     expect(identity.site).toBe("chatgpt");
+  });
+
+  it("supports ChatGPT on chatgpt.com routes too", () => {
+    const document = createComposerFixture({
+      site: "chatgpt",
+      host: "chatgpt.com",
+      pathname: "/c/thread-84",
+      composerMarkup:
+        '<textarea id="prompt-textarea" data-typesure-composer="primary"></textarea>'
+    });
+
+    const composer = chatgptAdapter.locateComposer(document);
+    const identity = chatgptAdapter.deriveIdentity({
+      composer,
+      document,
+      location: document.defaultView.location
+    });
+
+    expect(getAdapterForHost([chatgptAdapter], "chatgpt.com")?.site).toBe(
+      "chatgpt"
+    );
+    expect(identity.conversationKey).toBe("thread-84");
   });
 
   it("derives Gemini identity from /app/ routes", () => {

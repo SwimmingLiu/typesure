@@ -20,10 +20,18 @@
 
 ## Cross-Site Smoke
 
-1. Repeat the accidental-clear restore flow on `chat.openai.com`
+1. Repeat the accidental-clear restore flow on `chat.openai.com` or `chatgpt.com`
 2. Repeat the refresh recovery flow on `gemini.google.com`
 3. Disable one site from the options page
 4. Confirm capture stops on that site while existing drafts remain exportable
+
+## Shortcut Smoke
+
+1. Open `chrome://extensions/shortcuts`
+2. Confirm TypeSure exposes a shortcut for opening the popup and a shortcut for restoring the latest draft
+3. Customize the shortcuts if desired
+4. On a supported site with an unsent draft, trigger the restore shortcut and confirm the latest draft is restored
+5. Trigger the popup shortcut and confirm the recoverable draft list opens
 
 ## Run Status
 

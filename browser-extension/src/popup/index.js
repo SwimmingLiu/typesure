@@ -5,6 +5,7 @@ const db = createDraftDatabase();
 const SITE_BY_HOST = {
   "claude.ai": "claude",
   "chat.openai.com": "chatgpt",
+  "chatgpt.com": "chatgpt",
   "gemini.google.com": "gemini"
 };
 

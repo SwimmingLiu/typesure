@@ -4,6 +4,7 @@ TypeSure V1 is a browser extension that protects unsent drafts on:
 
 - `claude.ai`
 - `chat.openai.com`
+- `chatgpt.com`
 - `gemini.google.com`
 
 V1 is intentionally narrow:
@@ -43,6 +44,8 @@ npm run validate
 ## Self-Dogfooding
 
 - Use the popup to restore recent drafts into the active supported tab
+- Use `Command+Shift+L` on macOS to open the recoverable draft popup, customizable at `chrome://extensions/shortcuts`
+- Use `Command+Shift+R` on macOS to restore the latest draft for the current supported site, also customizable at `chrome://extensions/shortcuts`
 - Use the options page to disable a broken site, export local state, or reset local storage
 - For manual smoke testing, follow [manual-smoke-checklist.md](/Users/swimmingliu/data/github-proj/typesure/docs/manual-smoke-checklist.md)
 

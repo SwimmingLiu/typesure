@@ -80,6 +80,7 @@ export function createBrowserController({
   let composing = false;
   let lastDurableAt = 0;
   let destroyed = false;
+  let globalListenersRegistered = false;
   let health = { healthy: true };
   let siteSetting = {
     enabled: true
@@ -408,6 +409,7 @@ export function createBrowserController({
     await applyIdentity(identity);
     await adoptSubmittedTombstone();
     await acquireLease();
+    bindComposerListeners();
 
     if (showOffer) {
       await showRestoreOffer();
@@ -601,7 +603,7 @@ export function createBrowserController({
     });
   }
 
-  async function registerListeners() {
+  function bindComposerListeners() {
     if (!composer || composer.dataset.typesureBound === "true") {
       return;
     }
@@ -616,6 +618,14 @@ export function createBrowserController({
       void onCompositionEnd();
     });
     composer.addEventListener("keydown", onSubmitSignal);
+  }
+
+  function registerGlobalListeners() {
+    if (globalListenersRegistered) {
+      return;
+    }
+
+    globalListenersRegistered = true;
     document.addEventListener("click", onSubmitSignal, true);
     document.addEventListener("visibilitychange", () => {
       void onVisibilityChange();
@@ -629,7 +639,7 @@ export function createBrowserController({
       void flushCheckpoint("beforeunload");
     });
     document.addEventListener("focusin", () => {
-      void reconcileComposer(false);
+      void reconcileComposer(true);
     });
 
     observer = new MutationObserver(() => {
@@ -668,8 +678,8 @@ export function createBrowserController({
         return;
       }
 
+      registerGlobalListeners();
       await reconcileComposer(true);
-      await registerListeners();
     },
 
     async destroy() {

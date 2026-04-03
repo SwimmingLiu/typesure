@@ -4,9 +4,25 @@
   "version": "0.1.0",
   "description": "Protect unsent drafts on supported AI websites.",
   "permissions": ["storage", "tabs"],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+L",
+        "mac": "Command+Shift+L"
+      }
+    },
+    "restore-latest-draft": {
+      "description": "Restore the latest recoverable draft on the current supported site",
+      "suggested_key": {
+        "default": "Alt+Shift+R",
+        "mac": "Command+Shift+R"
+      }
+    }
+  },
   "host_permissions": [
     "https://claude.ai/*",
     "https://chat.openai.com/*",
+    "https://chatgpt.com/*",
     "https://gemini.google.com/*"
   ],
   "background": {},
