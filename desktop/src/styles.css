@@ -1,0 +1,252 @@
+:root {
+  color: #132523;
+  background:
+    radial-gradient(circle at top left, rgba(255, 255, 255, 0.76), transparent 30%),
+    linear-gradient(180deg, #faf4e8 0%, #f1e9db 100%);
+  font: 15px/1.45 "SF Pro Text", "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.surface {
+  min-height: 100vh;
+  padding: 28px;
+}
+
+.bootstrap-shell {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.bootstrap-card,
+.search-card,
+.toolbar-card,
+.draft-card,
+.detail-panel,
+.empty-state-card,
+.palette-shell {
+  border: 1px solid rgba(19, 37, 35, 0.12);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 16px 40px rgba(19, 37, 35, 0.08);
+}
+
+.bootstrap-card {
+  padding: 20px 22px;
+  width: min(480px, 100%);
+}
+
+.surface-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.surface-header h1 {
+  margin: 0 0 6px;
+  font-size: 34px;
+  line-height: 1.05;
+}
+
+.surface-header p,
+.draft-card span,
+.empty-state-card span,
+.detail-header p,
+.palette-footer span,
+.bootstrap-card p {
+  margin: 0;
+  color: #5b6d69;
+}
+
+.header-actions,
+.surface-actions,
+.filter-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.search-card,
+.toolbar-card,
+.detail-panel,
+.palette-shell {
+  padding: 16px;
+}
+
+.search-input,
+.compose-editor {
+  width: 100%;
+  border: 1px solid rgba(19, 37, 35, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.8);
+  color: inherit;
+}
+
+.search-input {
+  padding: 12px 14px;
+}
+
+.compose-editor {
+  min-height: 500px;
+  padding: 18px;
+  resize: vertical;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.vault-layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.draft-list,
+.palette-list {
+  display: grid;
+  gap: 12px;
+}
+
+.draft-card,
+.palette-card {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.draft-card.selected,
+.palette-card.selected {
+  border-color: rgba(19, 37, 35, 0.28);
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.draft-card-head,
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.draft-card-actions,
+.detail-meta,
+.palette-footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.draft-card strong,
+.empty-state-card strong,
+.detail-header h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.detail-header h2 {
+  font-size: 28px;
+}
+
+.draft-detail-body {
+  min-height: 420px;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid rgba(19, 37, 35, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.84);
+  white-space: pre-wrap;
+  font-family: "SF Mono", "Cascadia Code", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.meta-pill,
+.status-pill,
+.filter-pill,
+.ghost-button,
+.primary-button {
+  border: 1px solid rgba(19, 37, 35, 0.12);
+  border-radius: 999px;
+  padding: 8px 12px;
+}
+
+.meta-pill,
+.filter-pill,
+.ghost-button {
+  background: rgba(255, 255, 255, 0.72);
+  color: inherit;
+}
+
+.primary-button {
+  background: #132523;
+  color: #f7f1e7;
+}
+
+.filter-pill.active,
+.status-saved {
+  background: rgba(19, 37, 35, 0.08);
+}
+
+.status-saving {
+  background: rgba(188, 154, 89, 0.18);
+}
+
+.status-error,
+.ghost-button.danger {
+  background: rgba(178, 73, 58, 0.12);
+}
+
+.compose-surface,
+.quick-restore-surface {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.palette-shell {
+  max-width: 620px;
+  margin: 42px auto 0;
+}
+
+.palette-input {
+  margin-bottom: 14px;
+}
+
+.error-copy {
+  color: #8b3c2f;
+}
+
+@media (max-width: 1100px) {
+  .vault-layout {
+    grid-template-columns: 1fr;
+  }
+}

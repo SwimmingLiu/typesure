@@ -31,8 +31,23 @@ function createFixtureDocument({
   return dom.window.document;
 }
 
-async function waitForSettledWork() {
-  await new Promise((resolve) => setTimeout(resolve, 25));
+async function waitForSettledWork(ms = 25) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForDraftHeads(controller, expectedLength, timeoutMs = 500) {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < timeoutMs) {
+    const state = await controller.exportState();
+    if (state.draftHeads.length === expectedLength) {
+      return state;
+    }
+
+    await waitForSettledWork(20);
+  }
+
+  return controller.exportState();
 }
 
 describe("browser controller", () => {
@@ -97,9 +112,7 @@ describe("browser controller", () => {
         data: "late draft"
       })
     );
-    await waitForSettledWork();
-
-    const state = await controller.exportState();
+    const state = await waitForDraftHeads(controller, 1);
     expect(state.draftHeads).toHaveLength(1);
     expect(state.draftHeads[0].currentText).toBe("late draft");
   });

@@ -1,8 +1,13 @@
 # TypeSure
 
-TypeSure is a local-first Chromium extension that protects unsent text in AI-style web input boxes.
+TypeSure is a local-first draft recovery tool for AI workflows.
 
-The core job is simple: if you type a long prompt, clear it by accident, refresh the page, or reopen the tab, TypeSure should help you get that draft back before it disappears for good.
+Today the repo contains two product surfaces:
+
+- a Chromium browser extension for AI-style web inputs
+- a macOS-first desktop MVP workspace built around Vault, Compose, and Quick Restore
+
+The core job is the same across both surfaces: if you type something valuable before sending it, TypeSure should help you get it back when the host UI fails you.
 
 ## What It Does
 
@@ -11,7 +16,12 @@ The core job is simple: if you type a long prompt, clear it by accident, refresh
 - Keeps a recent recoverable draft list inside the extension popup
 - Supports a fast restore shortcut and a popup shortcut, both customizable
 - Works best on known AI products, and also has generic protection for unknown AI or mirror sites
-- Stores everything locally in the browser, no cloud sync required
+- Stores everything locally, no cloud sync required
+- Includes a desktop app workspace for:
+  - a Draft Vault
+  - a safe Compose window
+  - a Quick Restore palette
+  - a menu bar control surface
 
 ## Example Sites
 
@@ -30,6 +40,26 @@ TypeSure has stronger site-specific behavior on products like:
 For unknown sites, TypeSure falls back to generic chat-composer detection. That means any site with a typical AI input box can still get draft protection, even if it is not explicitly adapted yet.
 
 ## Current Features
+
+### Desktop MVP Workspace
+
+The desktop app lives in [desktop](/Users/swimmingliu/data/github-proj/typesure/desktop).
+
+Current desktop functionality:
+
+- menu bar oriented utility app shell
+- local SQLite-backed desktop draft storage
+- Compose window with autosave and remount recovery
+- Vault with search, detail view, copy, delete, and favorite actions
+- Quick Restore palette with keyboard navigation and copy-on-Enter
+- local settings storage for shortcut metadata and launch behavior
+
+Current desktop boundary:
+
+- no Accessibility-based app capture
+- no Terminal capture
+- no automatic reinsertion into third-party apps
+- browser extension does not depend on the desktop app
 
 ### Inline Restore Bar
 
@@ -92,13 +122,15 @@ It shows:
 - popup-based recovery
 - inline recovery
 - restart and refresh recovery
+- macOS-first desktop draft vault and compose workspace
 
 ## Current Limits
 
 - incognito/private windows are not supported
 - attachments and structured rich content are not guaranteed
 - generic site detection is best-effort, not perfect
-- desktop apps and terminal capture are out of scope
+- desktop app capture is compose-first, not system-wide
+- Terminal capture is out of scope
 
 ## Development
 
@@ -115,6 +147,8 @@ npm test
 npm run build
 npx playwright test
 npm run validate
+npm run desktop:test
+npm run desktop:build
 ```
 
 `npm run validate` runs the full local verification loop:
@@ -122,6 +156,12 @@ npm run validate
 - unit tests
 - extension build
 - Playwright fixture tests
+
+Desktop-specific commands:
+
+- `npm run desktop:test` runs the desktop unit and integration tests
+- `npm run desktop:build` builds the desktop React frontend bundle
+- `cargo check --manifest-path desktop/src-tauri/Cargo.toml` verifies the Tauri/Rust side
 
 ## Load The Extension
 
@@ -152,3 +192,4 @@ The most useful real-world checks are:
 - refresh recovery on a known AI site
 - restore shortcut on a page with a draft
 - generic-site recovery on an unknown AI or mirror site
+- desktop compose recovery and vault copy flow

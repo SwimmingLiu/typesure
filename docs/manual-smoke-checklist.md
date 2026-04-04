@@ -45,3 +45,17 @@
 
 - Fixture-based automated coverage: completed on 2026-04-03
 - Live-site authenticated smoke: pending a browser session with valid site login
+
+## Desktop Smoke
+
+1. Run `npm run desktop:build`
+2. Run `npm run desktop:test`
+3. Run `cargo check --manifest-path desktop/src-tauri/Cargo.toml`
+4. Open the desktop app workspace at [`desktop`](/Users/swimmingliu/data/github-proj/typesure/desktop)
+5. Confirm the app shell exposes Vault, Compose, and Quick Restore surfaces
+6. In Compose, write multiline Markdown text and confirm it autosaves
+7. Reopen Compose and confirm the last unfinished draft is restored
+8. In Vault, confirm the draft appears with preview and metadata
+9. Copy the draft from Vault and confirm the clipboard content is correct
+10. Open Quick Restore, select a recent draft with the keyboard, and confirm Enter copies it
+11. Trigger local reset and confirm drafts are cleared afterward
