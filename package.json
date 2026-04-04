@@ -6,6 +6,9 @@
   "scripts": {
     "build": "node browser-extension/scripts/build.mjs",
     "clean": "rm -rf browser-extension/dist coverage playwright-report test-results",
+    "desktop:build": "npm --prefix desktop run build",
+    "desktop:dev": "npm --prefix desktop run tauri dev",
+    "desktop:test": "npm --prefix desktop run test",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
