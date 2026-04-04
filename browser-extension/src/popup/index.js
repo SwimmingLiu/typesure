@@ -9,6 +9,14 @@ import { createDraftDatabase } from "../storage/indexed-db.js";
 
 const db = createDraftDatabase();
 
+function escapeHtml(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function getPlatformKey() {
   return /mac/i.test(navigator.platform) ? "mac" : "default";
 }
@@ -97,8 +105,8 @@ async function render() {
     item.setAttribute("data-draft-card", "true");
     const preview = getRecoverableText(draft).slice(0, 180);
     item.innerHTML = `
-      <strong>${draft.site}</strong>
-      <p>${preview || "No recoverable text available."}</p>
+      <strong>${escapeHtml(draft.site)}</strong>
+      <p>${escapeHtml(preview) || "No recoverable text available."}</p>
       <div data-draft-actions="true">
         <button type="button" data-action="restore">Restore</button>
         <button type="button" data-action="copy">Copy</button>
