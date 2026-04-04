@@ -1,0 +1,25 @@
+{
+  "name": "typesure",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node browser-extension/scripts/build.mjs",
+    "clean": "rm -rf browser-extension/dist coverage playwright-report test-results",
+    "desktop:build": "npm --prefix desktop run build",
+    "desktop:dev": "npm --prefix desktop run tauri dev",
+    "desktop:test": "npm --prefix desktop run test",
+    "desktop:check": "cargo check --manifest-path desktop/src-tauri/Cargo.toml",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "validate": "npm run test && npm run build && npm run test:e2e && npm run desktop:test && npm run desktop:build && npm run desktop:check"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.54.2",
+    "esbuild": "^0.25.9",
+    "fake-indexeddb": "^6.2.3",
+    "jsdom": "^26.1.0",
+    "vitest": "^2.1.8"
+  }
+}

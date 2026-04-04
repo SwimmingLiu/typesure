@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for TypeSure desktop windows",
+  "windows": ["bootstrap", "vault", "compose", "quick-restore"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    "sql:default",
+    "store:default",
+    "global-shortcut:default",
+    "clipboard-manager:default",
+    "process:default"
+  ]
+}

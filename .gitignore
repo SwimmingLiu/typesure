@@ -137,3 +137,16 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local QA artifacts
+.gstack/
+playwright-report/
+test-results/
+
+# Local extension packaging artifacts
+browser-extension/TypeSure-*-chromium.zip
+browser-extension/TypeSure-*-chromium/
+
+
+# docs
+.docs
