@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { JSDOM } from "jsdom";
 
 import {
@@ -49,5 +49,28 @@ describe("shared text helpers", () => {
     expect(normalizeText("line with hard break  \n")).toBe(
       "line with hard break  \n"
     );
+  });
+
+  it("prefers native contenteditable insertion when available", () => {
+    const dom = new JSDOM("<!doctype html><html><body><div id='c' contenteditable='true'></div></body></html>");
+    const composer = dom.window.document.getElementById("c");
+    const markdown = "## markdown\n\n### markdown测试\n\n格式测试";
+    const execCommand = vi.fn((command, _showUi, value) => {
+      if (command === "insertText") {
+        composer.textContent = value;
+        return true;
+      }
+
+      return false;
+    });
+
+    composer.focus = vi.fn();
+    dom.window.document.execCommand = execCommand;
+
+    const usedNativeInsertion = writeComposerText(composer, markdown);
+
+    expect(usedNativeInsertion).toBe(true);
+    expect(execCommand).toHaveBeenCalledWith("insertText", false, markdown);
+    expect(readComposerText(composer)).toBe(markdown);
   });
 });

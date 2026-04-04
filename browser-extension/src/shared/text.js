@@ -115,9 +115,27 @@ function writeContentEditableText(composer, text) {
       .replace(/ +$/g, (spaces) => "\u00A0".repeat(spaces.length))
       .replace(/ {2,}/g, (spaces) => ` ${"\u00A0".repeat(spaces.length - 1)}`);
 
+  const selection = document.getSelection?.();
+  const range = document.createRange?.();
+  if (typeof document.execCommand === "function" && selection && range) {
+    try {
+      composer.focus?.();
+      range.selectNodeContents(composer);
+      selection.removeAllRanges();
+      selection.addRange(range);
+
+      const inserted = document.execCommand("insertText", false, value);
+      if (inserted && readContentEditableText(composer) === value) {
+        return true;
+      }
+    } catch {
+      // Fall back to DOM-based writing below.
+    }
+  }
+
   composer.replaceChildren();
   if (!value) {
-    return;
+    return false;
   }
 
   value.split("\n").forEach((line, index, lines) => {
@@ -129,6 +147,8 @@ function writeContentEditableText(composer, text) {
       composer.append(document.createElement("br"));
     }
   });
+
+  return false;
 }
 
 export function readComposerText(composer) {
@@ -145,14 +165,15 @@ export function readComposerText(composer) {
 
 export function writeComposerText(composer, text) {
   if (!composer) {
-    return;
+    return false;
   }
 
   if ("value" in composer) {
     composer.value = text;
-  } else {
-    writeContentEditableText(composer, text);
+    return false;
   }
+
+  return writeContentEditableText(composer, text);
 }
 
 export function textChanged(previousText, nextText) {

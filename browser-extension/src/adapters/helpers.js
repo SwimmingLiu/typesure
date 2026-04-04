@@ -127,7 +127,11 @@ export function createBaseAdapter({
     },
 
     applyRestore({ composer, text }) {
-      writeComposerText(composer, text);
+      const usedNativeInsertion = writeComposerText(composer, text);
+      if (usedNativeInsertion) {
+        return;
+      }
+
       composer.dispatchEvent(
         new InputEvent("input", {
           bubbles: true,
