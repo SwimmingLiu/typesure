@@ -2,6 +2,7 @@ import { Menu, MenuItem } from "@tauri-apps/api/menu";
 import { setDockVisibility } from "@tauri-apps/api/app";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { exit } from "@tauri-apps/plugin-process";
 import {
   isRegistered,
   register,
@@ -34,6 +35,14 @@ let registeredShortcut: string | null = null;
 async function closeAllWindows() {
   const windows = await WebviewWindow.getAll();
   await Promise.all(windows.map((window) => window.close()));
+}
+
+async function quitDesktopApp() {
+  await closeAllWindows();
+
+  if (isTauriDesktop()) {
+    await exit(0);
+  }
 }
 
 async function exportLocalDataFromBootstrap() {
@@ -108,7 +117,7 @@ async function ensureTray() {
           id: "quit",
           text: "Quit",
           action: () => {
-            void closeAllWindows();
+            void quitDesktopApp();
           }
         })
       ]
