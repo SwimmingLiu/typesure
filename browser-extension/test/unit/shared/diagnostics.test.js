@@ -47,6 +47,14 @@ describe("diagnostics summary", () => {
           sessionKey: "generic::2",
           createdAt: 400,
           outcome: "inline"
+        },
+        {
+          id: "timeline:5",
+          kind: "shortcut_command",
+          site: "generic",
+          createdAt: 500,
+          command: "restore-latest-draft",
+          outcome: "no_draft"
         }
       ]
     });
@@ -60,10 +68,10 @@ describe("diagnostics summary", () => {
       reason: "composer_not_found",
       createdAt: 200
     });
-    expect(summary.recentEvents).toHaveLength(4);
+    expect(summary.recentEvents).toHaveLength(5);
     expect(summary.recentEvents.at(-1)).toMatchObject({
-      kind: "restore_offer",
-      outcome: "inline"
+      kind: "shortcut_command",
+      outcome: "no_draft"
     });
     expect(summary.status.variant).toBe("healthy");
   });

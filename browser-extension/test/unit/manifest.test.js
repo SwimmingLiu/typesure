@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 describe("manifest defaults", () => {
-  it("uses Command+Shift+D for restore-latest-draft on macOS", () => {
+  it("uses Command+MacCtrl+D for restore-latest-draft on macOS", () => {
     const manifestPath = path.resolve(
       process.cwd(),
       "browser-extension/src/manifest.json"
@@ -12,6 +12,6 @@ describe("manifest defaults", () => {
 
     expect(
       manifest.commands["restore-latest-draft"].suggested_key.mac
-    ).toBe("Command+Shift+D");
+    ).toBe("Command+MacCtrl+D");
   });
 });

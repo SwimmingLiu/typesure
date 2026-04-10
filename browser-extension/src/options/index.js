@@ -1,6 +1,7 @@
 import {
   AI_SITE_EXAMPLES,
   SHORTCUT_SETTINGS_URL,
+  attachShortcutRefreshListeners,
   buildShortcutRows
 } from "../shared/extension-ui.js";
 import { buildDiagnosticsSummary } from "../shared/diagnostics.js";
@@ -69,7 +70,7 @@ async function renderShortcuts() {
     item.innerHTML = `
       <div>
         <strong>${row.title}</strong>
-        <span>${row.description}</span>
+        <span>${row.description}${row.customized ? "" : " Set this in chrome://extensions/shortcuts."}</span>
       </div>
       <span data-shortcut-value="true">${row.shortcut}</span>
     `;
@@ -176,6 +177,13 @@ document.addEventListener("DOMContentLoaded", () => {
     ?.addEventListener("click", async () => {
       await openShortcutSettings(status);
     });
+
+  attachShortcutRefreshListeners({
+    documentObject: document,
+    windowObject: window,
+    onRefresh: renderShortcuts,
+    pollMs: 1000
+  });
 
   void renderExamples();
   void renderShortcuts();

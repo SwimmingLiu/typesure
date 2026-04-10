@@ -10,6 +10,7 @@ const KEY_EVENT_KINDS = new Set([
   "composer_bound",
   "health_failure",
   "restore_offer",
+  "shortcut_command",
   "state_transition",
   "site_disabled",
   "unsupported_context"

@@ -60,6 +60,63 @@ describe("background shortcuts", () => {
     });
   });
 
+  it("records a successful shortcut command event", async () => {
+    const tabsApi = {
+      query: vi.fn().mockResolvedValue([
+        { id: 42, url: "https://chatgpt.com/c/thread-1" }
+      ]),
+      sendMessage: vi.fn().mockResolvedValue({ ok: true })
+    };
+    const db = {
+      listDraftHeads: vi.fn().mockResolvedValue([
+        { sessionKey: "chatgpt::latest", site: "chatgpt", status: "tracking", updatedAt: 20 }
+      ]),
+      addTimelineEvent: vi.fn().mockResolvedValue(undefined)
+    };
+
+    await handleShortcutCommand("restore-latest-draft", {
+      db,
+      tabsApi
+    });
+
+    expect(db.addTimelineEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "shortcut_command",
+        outcome: "restored",
+        command: "restore-latest-draft",
+        site: "chatgpt"
+      })
+    );
+  });
+
+  it("records a no_draft shortcut command event when no draft is available", async () => {
+    const tabsApi = {
+      query: vi.fn().mockResolvedValue([
+        { id: 42, url: "https://chatgpt.com/c/thread-1" }
+      ]),
+      sendMessage: vi.fn()
+    };
+    const db = {
+      listDraftHeads: vi.fn().mockResolvedValue([]),
+      addTimelineEvent: vi.fn().mockResolvedValue(undefined)
+    };
+
+    const result = await handleShortcutCommand("restore-latest-draft", {
+      db,
+      tabsApi
+    });
+
+    expect(result.reason).toBe("no_draft");
+    expect(db.addTimelineEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "shortcut_command",
+        outcome: "no_draft",
+        command: "restore-latest-draft",
+        site: "chatgpt"
+      })
+    );
+  });
+
   it("fails softly when the active tab has no content receiver yet", async () => {
     const tabsApi = {
       query: vi.fn().mockResolvedValue([

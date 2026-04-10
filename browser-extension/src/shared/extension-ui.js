@@ -6,7 +6,7 @@ export const SHORTCUT_DEFINITIONS = [
     title: "Restore latest draft",
     description: "Restore the most recent recoverable draft for the current site",
     shortcuts: {
-      mac: "Command+Shift+D",
+      mac: "Command+MacCtrl+D",
       default: "Alt+Shift+D"
     }
   },
@@ -33,18 +33,31 @@ export const AI_SITE_EXAMPLES = [
   "Kimi"
 ];
 
+export const UNASSIGNED_SHORTCUT_LABEL = "Not set";
+
 const MAC_SYMBOLS = {
   Command: "⌘",
   Cmd: "⌘",
   Meta: "⌘",
+  MacCtrl: "⌃",
+  Ctrl: "⌃",
+  Control: "⌃",
   Shift: "⇧",
   Alt: "⌥",
-  Option: "⌥",
-  Ctrl: "⌃",
-  Control: "⌃"
+  Option: "⌥"
 };
 
-const MAC_MODIFIER_ORDER = ["Shift", "Command", "Cmd", "Meta", "Ctrl", "Control", "Alt", "Option"];
+const MAC_MODIFIER_ORDER = [
+  "Shift",
+  "MacCtrl",
+  "Ctrl",
+  "Control",
+  "Command",
+  "Cmd",
+  "Meta",
+  "Alt",
+  "Option"
+];
 
 export function getShortcutFallback(commandName, platform = "mac") {
   const definition = SHORTCUT_DEFINITIONS.find(
@@ -102,11 +115,42 @@ export function buildShortcutRows(commands = [], platform = "mac") {
     const assigned = commands.find((entry) => entry.name === definition.command)?.shortcut;
     return {
       ...definition,
-      shortcut: formatShortcutForDisplay(
-        assigned || getShortcutFallback(definition.command, platform),
-        platform
-      ),
+      shortcut: assigned
+        ? formatShortcutForDisplay(assigned, platform)
+        : UNASSIGNED_SHORTCUT_LABEL,
       customized: Boolean(assigned)
     };
   });
+}
+
+export function attachShortcutRefreshListeners({
+  documentObject = document,
+  windowObject = window,
+  onRefresh,
+  pollMs = 0
+}) {
+  if (typeof onRefresh !== "function") {
+    return () => {};
+  }
+
+  const runRefresh = () => {
+    void onRefresh();
+  };
+  const onVisibilityChange = () => {
+    if (documentObject.visibilityState === "visible") {
+      runRefresh();
+    }
+  };
+
+  windowObject.addEventListener("focus", runRefresh);
+  documentObject.addEventListener("visibilitychange", onVisibilityChange);
+  const intervalId = pollMs > 0 ? windowObject.setInterval(runRefresh, pollMs) : null;
+
+  return () => {
+    windowObject.removeEventListener("focus", runRefresh);
+    documentObject.removeEventListener("visibilitychange", onVisibilityChange);
+    if (intervalId != null) {
+      windowObject.clearInterval(intervalId);
+    }
+  };
 }

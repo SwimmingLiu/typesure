@@ -34,6 +34,27 @@ export async function handleShortcutCommand(
     tabsApi = chrome.tabs
   } = {}
 ) {
+  async function logShortcutEvent({
+    outcome,
+    site = null,
+    sessionKey = null,
+    reason = null
+  }) {
+    if (typeof db.addTimelineEvent !== "function") {
+      return;
+    }
+
+    await db.addTimelineEvent({
+      kind: "shortcut_command",
+      command,
+      site,
+      sessionKey,
+      outcome,
+      reason,
+      createdAt: Date.now()
+    });
+  }
+
   if (command !== "restore-latest-draft") {
     return {
       ok: false,
@@ -47,6 +68,9 @@ export async function handleShortcutCommand(
   });
 
   if (!activeTab?.id) {
+    await logShortcutEvent({
+      outcome: "no_active_tab"
+    });
     return {
       ok: false,
       action: "restore",
@@ -56,6 +80,10 @@ export async function handleShortcutCommand(
 
   const site = getSiteFromUrl(activeTab.url);
   if (!site) {
+    await logShortcutEvent({
+      outcome: "unsupported_site",
+      site
+    });
     return {
       ok: false,
       action: "restore",
@@ -65,6 +93,10 @@ export async function handleShortcutCommand(
 
   const draft = pickLatestRecoverableDraft(await db.listDraftHeads(), site);
   if (!draft) {
+    await logShortcutEvent({
+      outcome: "no_draft",
+      site
+    });
     return {
       ok: false,
       action: "restore",
@@ -82,6 +114,13 @@ export async function handleShortcutCommand(
   } catch {
     response = null;
   }
+
+  await logShortcutEvent({
+    outcome: response?.ok ? "restored" : "no_receiver",
+    site,
+    sessionKey: draft.sessionKey,
+    reason: response?.ok ? null : "no_receiver"
+  });
 
   return {
     ok: Boolean(response?.ok),
