@@ -247,4 +247,29 @@ describe("site adapters", () => {
     expect(identity.site).toBe("generic");
     expect(identity.conversationKey).toContain("mirror.example.ai");
   });
+
+  it("locates a generic composer inside an open shadow root", () => {
+    const document = createComposerFixture({
+      site: "claude",
+      host: "shadow.example.ai",
+      pathname: "/chat",
+      composerMarkup: '<div id="shadow-host"></div>'
+    });
+
+    const host = document.querySelector("#shadow-host");
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    shadowRoot.innerHTML =
+      '<textarea placeholder="Message AI" data-testid="shadow-composer"></textarea>';
+
+    const composer = genericAdapter.locateComposer(document);
+    const identity = genericAdapter.deriveIdentity({
+      composer,
+      document,
+      location: document.defaultView.location
+    });
+
+    expect(composer?.getAttribute("data-testid")).toBe("shadow-composer");
+    expect(identity.site).toBe("generic");
+    expect(identity.conversationKey).toContain("shadow.example.ai");
+  });
 });

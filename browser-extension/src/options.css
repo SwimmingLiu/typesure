@@ -32,7 +32,8 @@ li {
 }
 
 [data-ai-example-list="true"],
-[data-shortcut-list="true"] {
+[data-shortcut-list="true"],
+[data-diagnostics-events="true"] {
   display: grid;
   gap: 12px;
   list-style: none;
@@ -41,7 +42,9 @@ li {
 }
 
 [data-ai-example-list="true"] li,
-[data-shortcut-list="true"] li {
+[data-shortcut-list="true"] li,
+[data-diagnostics-events="true"] li,
+[data-diagnostics-card="true"] {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -62,6 +65,23 @@ li {
 [data-shortcut-list="true"] span {
   display: block;
   font-size: 13px;
+}
+
+[data-diagnostics-card="true"] {
+  display: grid;
+  gap: 8px;
+}
+
+[data-diagnostics-card="true"] h3 {
+  margin: 0;
+  color: #122120;
+  font-size: 14px;
+}
+
+[data-diagnostics-status="true"] {
+  min-height: 22px;
+  margin: 0;
+  font-weight: 600;
 }
 
 [data-shortcut-value="true"] {

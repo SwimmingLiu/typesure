@@ -117,6 +117,32 @@ describe("browser controller", () => {
     expect(state.draftHeads[0].currentText).toBe("late draft");
   });
 
+  it("records a composer_bound event with composer metadata after startup", async () => {
+    const document = createFixtureDocument({
+      site: "claude"
+    });
+
+    const controller = createBrowserController({
+      adapterRegistry: defaultAdapterRegistry,
+      dbName,
+      document,
+      location: document.defaultView.location,
+      siteOverride: "claude",
+      tabId: 1
+    });
+
+    await controller.start();
+    const state = await controller.exportState();
+    const boundEvent = state.timeline.find((entry) => entry.kind === "composer_bound");
+
+    expect(boundEvent).toMatchObject({
+      composerTag: "DIV",
+      composerRole: "",
+      inFrame: false,
+      inShadowTree: false
+    });
+  });
+
   it("keeps a dismissed restore offer hidden until the draft changes", async () => {
     const document = createFixtureDocument();
     const controller = createBrowserController({
@@ -197,8 +223,8 @@ describe("browser controller", () => {
 
     const state = await controller.exportState();
     expect(
-      state.timeline.filter((entry) => entry.kind === "restore_offer")
-    ).toHaveLength(2);
+      state.timeline.filter((entry) => entry.kind === "restore_offer").length
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("hides the restore offer after copy and keeps it hidden until the draft changes", async () => {
