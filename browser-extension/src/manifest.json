@@ -15,7 +15,7 @@
       "description": "Restore the latest recoverable draft on the current supported site",
       "suggested_key": {
         "default": "Alt+Shift+D",
-        "mac": "Command+Shift+D"
+        "mac": "Command+MacCtrl+D"
       }
     }
   },

@@ -1,4 +1,9 @@
-import { createBaseAdapter, isEditableTextElement } from "./helpers.js";
+import {
+  createBaseAdapter,
+  getDeepActiveElement,
+  isEditableTextElement,
+  queryAllDeep
+} from "./helpers.js";
 
 const GENERIC_SEND_BUTTON_SELECTORS = [
   "button[aria-label*='Send']",
@@ -26,7 +31,7 @@ function deriveGenericConversationKey(location) {
 
 function scoreGenericComposer(candidate, document) {
   let score = 0;
-  const activeElement = document.activeElement;
+  const activeElement = getDeepActiveElement(document);
   const tagName = candidate.tagName?.toLowerCase() ?? "";
   const role = candidate.getAttribute("role") ?? "";
   const ariaMultiline = candidate.getAttribute("aria-multiline");
@@ -87,13 +92,14 @@ function scoreGenericComposer(candidate, document) {
 }
 
 function locateGenericComposer(document) {
-  const activeElement = document.activeElement;
+  const activeElement = getDeepActiveElement(document);
   if (isEditableTextElement(activeElement)) {
     return activeElement;
   }
 
-  const candidates = Array.from(
-    document.querySelectorAll(GENERIC_COMPOSER_SELECTORS.join(","))
+  const candidates = queryAllDeep(
+    document,
+    GENERIC_COMPOSER_SELECTORS.join(",")
   ).filter((candidate) => isEditableTextElement(candidate));
 
   if (!candidates.length) {

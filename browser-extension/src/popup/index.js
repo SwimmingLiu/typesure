@@ -1,5 +1,6 @@
 import { getRecoverableText } from "../core/draft-engine.js";
 import {
+  attachShortcutRefreshListeners,
   SHORTCUT_SETTINGS_URL,
   buildShortcutRows
 } from "../shared/extension-ui.js";
@@ -51,7 +52,7 @@ async function renderShortcuts() {
     item.innerHTML = `
       <div>
         <strong>${row.title}</strong>
-        <span>${row.description}</span>
+        <span>${row.description}${row.customized ? "" : " Set this in chrome://extensions/shortcuts."}</span>
       </div>
       <span data-shortcut-value="true">${row.shortcut}</span>
     `;
@@ -153,6 +154,13 @@ document.addEventListener("DOMContentLoaded", () => {
     ?.addEventListener("click", async () => {
       await openShortcutSettings(status);
     });
+
+  attachShortcutRefreshListeners({
+    documentObject: document,
+    windowObject: window,
+    onRefresh: renderShortcuts,
+    pollMs: 1000
+  });
 
   void render();
   void renderShortcuts();

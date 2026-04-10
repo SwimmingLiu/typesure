@@ -86,6 +86,7 @@ export function createBrowserController({
   let suppressedOfferFingerprint = null;
   let activityVersion = 0;
   let visibleOfferFingerprint = null;
+  let lastBoundComposer = null;
 
   function currentSiteKey() {
     return getDraftSiteKey(adapter?.site ?? null, location.hostname);
@@ -471,6 +472,30 @@ export function createBrowserController({
     });
   }
 
+  async function recordComposerBound(targetComposer) {
+    if (!targetComposer || targetComposer === lastBoundComposer) {
+      return;
+    }
+
+    lastBoundComposer = targetComposer;
+    const rootNode = targetComposer.getRootNode?.();
+    const inShadowTree = Boolean(rootNode && rootNode !== document);
+    const inFrame = Boolean(document.defaultView?.frameElement);
+
+    await addTimeline({
+      kind: "composer_bound",
+      composerTag: targetComposer.tagName ?? "unknown",
+      composerRole: targetComposer.getAttribute?.("role") ?? "",
+      composerSlot:
+        targetComposer.dataset?.typesureComposer ??
+        targetComposer.dataset?.typesureComposerSlot ??
+        "",
+      inFrame,
+      inShadowTree,
+      createdAt: now()
+    });
+  }
+
   async function reconcileComposer(showOffer = true) {
     if (!adapter || destroyed) {
       return;
@@ -484,6 +509,7 @@ export function createBrowserController({
       if (reconcileVersion !== activityVersion) {
         return;
       }
+      lastBoundComposer = null;
       hideRestoreBar("reconcile:unhealthy");
       await addTimeline({
         kind: "health_failure",
@@ -502,6 +528,7 @@ export function createBrowserController({
     await adoptSubmittedTombstone();
     await acquireLease();
     bindComposerListeners();
+    await recordComposerBound(composer);
 
     if (showOffer && reconcileVersion === activityVersion) {
       await showRestoreOffer();

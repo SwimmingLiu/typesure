@@ -41,6 +41,7 @@ manifest.content_scripts = [
   {
     matches: ["http://*/*", "https://*/*"],
     js: ["content.js"],
+    all_frames: true,
     run_at: "document_idle"
   }
 ];

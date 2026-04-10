@@ -8,7 +8,7 @@ describe("restore bar", () => {
     vi.useFakeTimers();
   });
 
-  it("auto-dismisses after 3 seconds by default", async () => {
+  it("auto-dismisses after 5 seconds by default", async () => {
     const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>");
     const onDismiss = vi.fn();
 
@@ -19,7 +19,7 @@ describe("restore bar", () => {
     });
 
     bar.mount(dom.window.document);
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(5000);
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
@@ -41,7 +41,7 @@ describe("restore bar", () => {
     expect(onDismiss).not.toHaveBeenCalled();
 
     bar.element.dispatchEvent(new dom.window.MouseEvent("mouseleave", { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(2999);
+    await vi.advanceTimersByTimeAsync(4999);
     expect(onDismiss).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(1);

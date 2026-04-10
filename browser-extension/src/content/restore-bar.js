@@ -18,7 +18,7 @@ export function createRestoreBar({
   mode = "restore",
   site,
   message,
-  autoHideMs = 3000,
+  autoHideMs = 5000,
   onRestore,
   onReplace,
   onCopy,
@@ -59,23 +59,31 @@ export function createRestoreBar({
         width: min(360px, calc(100vw - 24px));
         color: #11211f;
         font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        opacity: 0.8;
+        opacity: 0.58;
         transform: translateY(0);
         transition:
           opacity 180ms ease,
-          transform 180ms ease;
+          transform 180ms ease,
+          filter 180ms ease;
+        filter: saturate(0.92);
       }
       [data-typesure-restore-bar][data-typesure-hovered="true"] {
         opacity: 1;
         transform: translateY(-2px);
+        filter: saturate(1);
       }
       [data-typesure-shell="true"] {
-        background: rgba(247, 244, 233, 0.72);
+        background: rgba(247, 244, 233, 0.48);
         backdrop-filter: blur(12px);
-        border: 1px solid rgba(17, 33, 31, 0.08);
+        border: 1px solid rgba(17, 33, 31, 0.06);
         border-radius: 14px;
-        box-shadow: 0 10px 24px rgba(17, 33, 31, 0.12);
+        box-shadow: 0 10px 24px rgba(17, 33, 31, 0.08);
         padding: 12px 14px;
+      }
+      [data-typesure-restore-bar][data-typesure-hovered="true"] [data-typesure-shell="true"] {
+        background: rgba(247, 244, 233, 0.88);
+        border-color: rgba(17, 33, 31, 0.12);
+        box-shadow: 0 14px 32px rgba(17, 33, 31, 0.16);
       }
       [data-typesure-copy="true"] {
         display: grid;

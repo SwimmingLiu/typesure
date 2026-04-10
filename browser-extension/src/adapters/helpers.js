@@ -48,7 +48,7 @@ export function queryFirst(document, selectors) {
   const hiddenMatches = [];
 
   for (const selector of selectors) {
-    const matches = Array.from(document.querySelectorAll(selector));
+    const matches = queryAllDeep(document, selector);
     for (const match of matches) {
       if (!isElementHidden(match)) {
         return match;
@@ -58,6 +58,58 @@ export function queryFirst(document, selectors) {
   }
 
   return hiddenMatches[0] ?? null;
+}
+
+function createRootWalker(root) {
+  const queue = [root];
+  const seen = new Set();
+
+  return {
+    next() {
+      while (queue.length) {
+        const current = queue.shift();
+        if (!current || seen.has(current)) {
+          continue;
+        }
+
+        seen.add(current);
+        const descendants = current.querySelectorAll ? Array.from(current.querySelectorAll("*")) : [];
+        for (const element of descendants) {
+          if (element.shadowRoot) {
+            queue.push(element.shadowRoot);
+          }
+        }
+
+        return current;
+      }
+
+      return null;
+    }
+  };
+}
+
+export function queryAllDeep(root, selector) {
+  const walker = createRootWalker(root);
+  const matches = [];
+
+  for (let current = walker.next(); current; current = walker.next()) {
+    if (!current.querySelectorAll) {
+      continue;
+    }
+    matches.push(...current.querySelectorAll(selector));
+  }
+
+  return matches;
+}
+
+export function getDeepActiveElement(document) {
+  let activeElement = document.activeElement ?? null;
+
+  while (activeElement?.shadowRoot?.activeElement) {
+    activeElement = activeElement.shadowRoot.activeElement;
+  }
+
+  return activeElement;
 }
 
 export function createBaseAdapter({
